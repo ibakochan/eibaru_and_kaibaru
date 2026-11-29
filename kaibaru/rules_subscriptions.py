@@ -1,4 +1,5 @@
 import calendar
+from datetime import date
 
 from django.db.models import Q
 from django.utils import timezone
@@ -347,7 +348,130 @@ def validate_plan_change_window(today, subscription):
     return subscription_day_block(today, subscription.billing_anchor_day)
 
 def is_valid_billing_day(today):
-    return 0 <= today.day <= 32
+    return 2 <= today.day <= 27
+
+
+def cycle_date_after_cancel(canceled_on, anchor_day):
+    """The billing day the member crosses by canceling on canceled_on.
+
+    A cancel on the 2nd with the anchor on the 4th crosses the 4th of that
+    month. A cancel on the 6th has already passed this month's anchor, so
+    the next one is the 4th of the following month.
+    """
+    anchor_day = int(anchor_day)
+    if canceled_on.day < anchor_day:
+        year, month = canceled_on.year, canceled_on.month
+    else:
+        month = canceled_on.month + 1
+        year = canceled_on.year
+        if month > 12:
+            month = 1
+            year += 1
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(anchor_day, last_day))
+
+
+def monthly_canceled_item_reentry_block(item, today=None):
+    """Block resume and plan change after a monthly cancel crosses its billing day.
+
+    Cash and Stripe share this. It does not replace the mutation lock.
+    After access ends, the member adds the plan again and pays the prorated amount.
+    """
+    if item is None or item.deleted_at is None:
+        return None
+    subscription = item.subscription
+    if (
+        subscription is None
+        or subscription.billing_mode != "monthly"
+        or not subscription.billing_anchor_day
+    ):
+        return None
+    today = today or timezone.localdate()
+    canceled_on = timezone.localtime(item.deleted_at).date()
+    cycle = cycle_date_after_cancel(
+        canceled_on,
+        subscription.billing_anchor_day,
+    )
+    if today <= cycle:
+        return None
+    end = item.access_until or subscription.access_until
+    if end is not None:
+        end_label = timezone.localtime(end).strftime("%Y/%m/%d")
+        return (
+            "請求日を過ぎた後は、解約したプランの再開や別プランへの変更はできません。"
+            f"{end_label}の利用終了後に、日割りで再度お申し込みください。"
+        )
+    return (
+        "請求日を過ぎた後は、解約したプランの再開や別プランへの変更はできません。"
+        "利用終了後に、日割りで再度お申し込みください。"
+    )
+
+
+def monthly_full_cancel_decision(
+    *,
+    billing_mode,
+    anchor_day,
+    access_until,
+    active_item_exists,
+    last_deleted_at,
+    today,
+):
+    """Why a fully canceled monthly subscription cannot take a new plan yet."""
+    if (
+        billing_mode != "monthly"
+        or not anchor_day
+        or access_until is None
+        or active_item_exists
+        or last_deleted_at is None
+    ):
+        return None
+    access_end = timezone.localtime(access_until).date()
+    if today > access_end:
+        return None
+    cycle = cycle_date_after_cancel(
+        timezone.localtime(last_deleted_at).date(),
+        anchor_day,
+    )
+    if today <= cycle:
+        return None
+    return (
+        "この契約は請求日を過ぎて解約されているため、"
+        f"{access_end.strftime('%Y/%m/%d')}まではプランの追加や再登録ができません。"
+        "その日を過ぎてから、新しくお申し込みください。"
+    )
+
+
+def monthly_full_cancel_resubscribe_block(subscription, today=None):
+    """Block adding or starting over while a fully canceled monthly subscription is still in access.
+
+    The last plan was canceled, then the billing day passed. Resume and plan
+    changes are already refused per item. This refuses new plans and a new
+    signup until access_until ends. After that, signup from scratch is allowed.
+    """
+    if subscription is None:
+        return None
+    today = today or timezone.localdate()
+    active_item_exists = SubscriptionItem.objects.filter(
+        subscription=subscription,
+        deleted_at__isnull=True,
+    ).exists()
+    last_deleted_at = (
+        SubscriptionItem.objects.filter(
+            subscription=subscription,
+            deleted_at__isnull=False,
+        )
+        .order_by("-deleted_at")
+        .values_list("deleted_at", flat=True)
+        .first()
+    )
+    return monthly_full_cancel_decision(
+        billing_mode=subscription.billing_mode,
+        anchor_day=subscription.billing_anchor_day,
+        access_until=subscription.access_until,
+        active_item_exists=active_item_exists,
+        last_deleted_at=last_deleted_at,
+        today=today,
+    )
 
 
 def is_near_anchor(today, anchor_day):

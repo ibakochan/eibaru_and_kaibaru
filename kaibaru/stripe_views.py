@@ -108,6 +108,8 @@ from .rules_subscriptions import (
     can_resume_subscription,
     item_state,
     get_resume_error_message,
+    monthly_canceled_item_reentry_block,
+    monthly_full_cancel_resubscribe_block,
 )
 
 
@@ -374,6 +376,10 @@ def change_member_plan(request, item_id, new_plan_id):
         subscription__owner=request.user
     )
 
+    blocked = monthly_canceled_item_reentry_block(item)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
+
     state = item_state(item)
 
     if state == "expired":
@@ -577,6 +583,10 @@ def resume_member_subscription(request, item_id):
         subscription__owner=request.user
     )
 
+    blocked = monthly_canceled_item_reentry_block(item)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
+
     if (
         not item.plan
         or item.plan.is_deleted
@@ -698,6 +708,10 @@ def cancel_member_plan_change(request, new_item_id):
 
     old_item = new_item.source_item
 
+    blocked = monthly_canceled_item_reentry_block(old_item)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
+
     if old_item.plan and (
         old_item.plan.is_deleted
         or old_item.plan.scheduled_for_deletion
@@ -777,6 +791,9 @@ def change_cash_member_plan(request, item_id, new_plan_id):
         subscription__owner=request.user
     )
 
+    blocked = monthly_canceled_item_reentry_block(item)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
 
     state = item_state(item)
 
@@ -1025,6 +1042,10 @@ def resume_cash_member_subscription(request, item_id):
         subscription__owner=request.user
     )
 
+    blocked = monthly_canceled_item_reentry_block(item)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
+
     if (
         not item.plan
         or item.plan.is_deleted
@@ -1181,6 +1202,10 @@ def cancel_cash_member_plan_change(request, new_item_id):
 
 
     old_item = new_item.source_item
+
+    blocked = monthly_canceled_item_reentry_block(old_item)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
 
     if old_item.plan and (
         old_item.plan.is_deleted
@@ -1404,6 +1429,10 @@ def create_member_checkout_session(request, club_id, plan_id):
         club=member.club,
     ).order_by("-id").first()
 
+    blocked = monthly_full_cancel_resubscribe_block(sub)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
+
     ACTIVE_STATUSES = ["active", "trialing", "past_due", "incomplete", "pending"]
     CANCELED_STATUSES = ["canceled"]
 
@@ -1555,7 +1584,9 @@ def create_member_cash_subscription(
         club=club,
     ).order_by("-id").first()
 
-
+    blocked = monthly_full_cancel_resubscribe_block(sub)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
 
     ACTIVE_STATUSES = [
         "active",
@@ -1743,7 +1774,9 @@ def add_plan_to_subscription_view(request, club_id, plan_id):
             status=400
         )
 
-
+    blocked = monthly_full_cancel_resubscribe_block(sub)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
 
     validate_subscription_transition(
         subscription=sub,
@@ -1913,6 +1946,10 @@ def add_plan_to_cash_subscription_view(
             {"error": "現金払いの契約が見つかりません。"},
             status=400
         )
+
+    blocked = monthly_full_cancel_resubscribe_block(subscription)
+    if blocked:
+        return JsonResponse({"error": blocked}, status=400)
 
     today = timezone.localtime().date()
 

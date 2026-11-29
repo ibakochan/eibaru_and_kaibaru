@@ -27,6 +27,9 @@ from kaibaru.rules_subscriptions import (
     is_valid_billing_day,
     is_near_anchor,
     can_resume_subscription,
+    cycle_date_after_cancel,
+    monthly_canceled_item_reentry_block,
+    monthly_full_cancel_decision,
 )
 
 
@@ -252,15 +255,16 @@ class BillingRulesTests(SimpleTestCase):
             is_valid_billing_day(date(2026, 4, 10))
         )
 
-    def test_is_valid_billing_day_allows_day_1(self):
-        self.assertTrue(
+    def test_is_valid_billing_day_blocks_day_1(self):
+        self.assertFalse(
             is_valid_billing_day(date(2026, 4, 1))
         )
 
-    def test_is_valid_billing_day_allows_day_28(self):
-        self.assertTrue(
-            is_valid_billing_day(date(2026, 4, 28))
-        )
+    def test_is_valid_billing_day_blocks_month_end(self):
+        for day in (28, 29, 30, 31):
+            self.assertFalse(
+                is_valid_billing_day(date(2026, 3, day))
+            )
 
     def test_is_near_anchor_true_same_day(self):
         self.assertTrue(
@@ -299,7 +303,7 @@ class BillingRulesTests(SimpleTestCase):
             subscription=subscription,
         )
 
-        self.assertIsNone(result)
+        self.assertEqual(result, "毎月2日〜27日のみ変更可能です。")
 
     def test_cancel_window_blocks_day_28(self):
         subscription = SimpleNamespace(
@@ -313,7 +317,7 @@ class BillingRulesTests(SimpleTestCase):
             subscription=subscription,
         )
 
-        self.assertIsNone(result)
+        self.assertEqual(result, "毎月2日〜27日のみ変更可能です。")
 
     def test_cancel_window_blocks_day_around_payment_date(self):
         subscription = SimpleNamespace(
@@ -532,6 +536,119 @@ class BillingRulesTests(SimpleTestCase):
     def test_unsubscribed_open_days_become_eight_when_the_first_is_inside(self):
         self.assertEqual(unsubscribed_open_days(date(2026, 10, 26)), 8)
         self.assertEqual(unsubscribed_open_days(date(2026, 11, 1)), 8)
+
+    def test_cycle_date_after_cancel_is_this_month_when_cancel_is_before_anchor(self):
+        self.assertEqual(
+            cycle_date_after_cancel(date(2026, 4, 2), 4),
+            date(2026, 4, 4),
+        )
+
+    def test_cycle_date_after_cancel_is_next_month_when_anchor_already_passed(self):
+        self.assertEqual(
+            cycle_date_after_cancel(date(2026, 4, 6), 4),
+            date(2026, 5, 4),
+        )
+
+    def _canceled_monthly_item(self, canceled_at, access_until=None):
+        access_until = access_until or datetime(
+            2026, 4, 30, 14, 59, tzinfo=dt_timezone.utc
+        )
+        subscription = SimpleNamespace(
+            billing_mode="monthly",
+            billing_anchor_day=4,
+            access_until=access_until,
+        )
+        return SimpleNamespace(
+            deleted_at=canceled_at,
+            access_until=access_until,
+            subscription=subscription,
+        )
+
+    def test_monthly_reentry_blocks_after_the_cycle_following_cancel(self):
+        item = self._canceled_monthly_item(
+            datetime(2026, 4, 2, 1, 0, tzinfo=dt_timezone.utc)
+        )
+        blocked = monthly_canceled_item_reentry_block(
+            item,
+            today=date(2026, 4, 6),
+        )
+        self.assertIn("請求日を過ぎた後は", blocked)
+        self.assertIn("2026/04/30", blocked)
+
+    def test_monthly_reentry_allows_resume_before_the_cycle(self):
+        item = self._canceled_monthly_item(
+            datetime(2026, 4, 2, 1, 0, tzinfo=dt_timezone.utc)
+        )
+        self.assertIsNone(
+            monthly_canceled_item_reentry_block(
+                item,
+                today=date(2026, 4, 3),
+            )
+        )
+
+    def test_monthly_reentry_allows_change_when_cancel_is_after_this_cycle(self):
+        item = self._canceled_monthly_item(
+            datetime(2026, 4, 6, 1, 0, tzinfo=dt_timezone.utc)
+        )
+        self.assertIsNone(
+            monthly_canceled_item_reentry_block(
+                item,
+                today=date(2026, 4, 10),
+            )
+        )
+
+    def test_monthly_reentry_ignores_regular_mode_and_active_items(self):
+        item = self._canceled_monthly_item(
+            datetime(2026, 4, 2, 1, 0, tzinfo=dt_timezone.utc)
+        )
+        item.subscription.billing_mode = "regular"
+        self.assertIsNone(
+            monthly_canceled_item_reentry_block(
+                item,
+                today=date(2026, 4, 6),
+            )
+        )
+        item.subscription.billing_mode = "monthly"
+        item.deleted_at = None
+        self.assertIsNone(
+            monthly_canceled_item_reentry_block(
+                item,
+                today=date(2026, 4, 6),
+            )
+        )
+
+    def test_full_cancel_blocks_until_access_ends_then_allows_resubscribe(self):
+        access_until = datetime(2026, 4, 30, 14, 59, tzinfo=dt_timezone.utc)
+        last_deleted_at = datetime(2026, 4, 2, 1, 0, tzinfo=dt_timezone.utc)
+        blocked = monthly_full_cancel_decision(
+            billing_mode="monthly",
+            anchor_day=4,
+            access_until=access_until,
+            active_item_exists=False,
+            last_deleted_at=last_deleted_at,
+            today=date(2026, 4, 6),
+        )
+        self.assertIn("2026/04/30", blocked)
+        self.assertIsNone(
+            monthly_full_cancel_decision(
+                billing_mode="monthly",
+                anchor_day=4,
+                access_until=access_until,
+                active_item_exists=False,
+                last_deleted_at=last_deleted_at,
+                today=date(2026, 5, 1),
+            )
+        )
+        self.assertIsNone(
+            monthly_full_cancel_decision(
+                billing_mode="monthly",
+                anchor_day=4,
+                access_until=access_until,
+                active_item_exists=True,
+                last_deleted_at=last_deleted_at,
+                today=date(2026, 4, 6),
+            )
+        )
 
     def test_get_resume_success_message(self):
         self.assertEqual(
