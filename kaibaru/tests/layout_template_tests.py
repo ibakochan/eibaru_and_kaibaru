@@ -97,8 +97,12 @@ class LayoutTemplateFileTests(SimpleTestCase):
         self.assertEqual(page["next_section_id"], max(ids) + 1)
 
         ordered = sorted(sections.values(), key=lambda s: s["order"])
-        self.assertEqual([s["order"] for s in ordered], list(range(1, len(ordered) + 1)))
         self.assertEqual(ordered[0]["type"], "header")
+        self.assertEqual(ordered[0]["order"], 0)
+        self.assertEqual(
+            [s["order"] for s in ordered[1:]],
+            list(range(1, len(ordered))),
+        )
 
         slugs = [s["slug"] for s in ordered]
         self.assertEqual(len(slugs), len(set(slugs)))
@@ -283,8 +287,10 @@ class LayoutTemplateFileTests(SimpleTestCase):
                 types = [s["type"] for s in ordered]
                 self.assertEqual(types[:2], ["header", "slideshow"])
                 self.assertNotIn("video", types)
+                self.assertEqual(ordered[0]["order"], 0)
                 self.assertEqual(
-                    [s["order"] for s in ordered], list(range(1, len(ordered) + 1))
+                    [s["order"] for s in ordered[1:]],
+                    list(range(1, len(ordered))),
                 )
                 self.assertEqual(ordered[1]["slug"], "home")
                 self.assertEqual(len(page["sections"]), len(template["sections"]) - 1)
@@ -299,8 +305,10 @@ class LayoutTemplateFileTests(SimpleTestCase):
                 types = [s["type"] for s in ordered]
                 self.assertEqual(types[:2], ["header", "video"])
                 self.assertNotIn("slideshow", types)
+                self.assertEqual(ordered[0]["order"], 0)
                 self.assertEqual(
-                    [s["order"] for s in ordered], list(range(1, len(ordered) + 1))
+                    [s["order"] for s in ordered[1:]],
+                    list(range(1, len(ordered))),
                 )
                 video = ordered[1]
                 self.assertEqual(video["title"], "ホーム")

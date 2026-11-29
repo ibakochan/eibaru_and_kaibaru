@@ -227,8 +227,15 @@ def apply_hero(page_content, hero):
         (section for section in sections.values() if isinstance(section, dict)),
         key=lambda section: (section.get("order") or 0, section.get("id") or 0),
     )
-    for number, section in enumerate(ordered, start=1):
-        section["order"] = number
+    # The header is not part of 表示順. It stays at 0 so it still opens the page,
+    # and the remaining sections are numbered from 1 (Home).
+    number = 1
+    for section in ordered:
+        if section.get("type") == "header":
+            section["order"] = 0
+        else:
+            section["order"] = number
+            number += 1
 
     scrub_sticky_nav(page)
     return page

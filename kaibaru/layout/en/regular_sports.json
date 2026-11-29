@@ -4,7 +4,7 @@
   "sections": {
     "1": {
       "id": 1,
-      "order": 1,
+      "order": 0,
       "title": "Header",
       "slug": "header",
       "type": "header",
@@ -19,7 +19,7 @@
     },
     "2": {
       "id": 2,
-      "order": 2,
+      "order": 1,
       "title": "Home",
       "slug": "home",
       "type": "slideshow",
@@ -62,7 +62,7 @@
     },
     "3": {
       "id": 3,
-      "order": 4,
+      "order": 3,
       "title": "About",
       "slug": "about",
       "type": "custom",
@@ -343,7 +343,7 @@
     },
     "4": {
       "id": 4,
-      "order": 5,
+      "order": 4,
       "title": "What we do",
       "slug": "what-we-do",
       "type": "custom",
@@ -858,7 +858,7 @@
     },
     "5": {
       "id": 5,
-      "order": 6,
+      "order": 5,
       "title": "What we care about",
       "slug": "what-we-care-about",
       "type": "custom",
@@ -1028,7 +1028,7 @@
     },
     "6": {
       "id": 6,
-      "order": 7,
+      "order": 6,
       "title": "Where we train",
       "slug": "where-we-train",
       "type": "custom",
@@ -1453,7 +1453,7 @@
     },
     "7": {
       "id": 7,
-      "order": 8,
+      "order": 7,
       "title": "Practice times",
       "slug": "practice-times",
       "type": "schedule",
@@ -1461,7 +1461,7 @@
     },
     "8": {
       "id": 8,
-      "order": 9,
+      "order": 8,
       "title": "Club fees",
       "slug": "fees",
       "type": "memberplans",
@@ -1469,7 +1469,7 @@
     },
     "9": {
       "id": 9,
-      "order": 10,
+      "order": 9,
       "title": "Coaches",
       "slug": "coaches",
       "type": "teacher",
@@ -1477,7 +1477,7 @@
     },
     "10": {
       "id": 10,
-      "order": 11,
+      "order": 10,
       "title": "Results",
       "slug": "results",
       "type": "custom",
@@ -1650,7 +1650,7 @@
     },
     "11": {
       "id": 11,
-      "order": 12,
+      "order": 11,
       "title": "For parents",
       "slug": "for-parents",
       "type": "custom",
@@ -1810,7 +1810,7 @@
     },
     "12": {
       "id": 12,
-      "order": 13,
+      "order": 12,
       "title": "Join",
       "slug": "join",
       "type": "join",
@@ -1818,7 +1818,7 @@
     },
     "13": {
       "id": 13,
-      "order": 14,
+      "order": 13,
       "title": "Find us",
       "slug": "find-us",
       "type": "custom",
@@ -2274,7 +2274,7 @@
     },
     "14": {
       "id": 14,
-      "order": 15,
+      "order": 14,
       "title": "Members",
       "profile_title": "Profile",
       "slug": "members",
@@ -2283,7 +2283,7 @@
     },
     "15": {
       "id": 15,
-      "order": 16,
+      "order": 15,
       "title": "Contact form",
       "slug": "contact",
       "type": "inquiry",
@@ -2292,7 +2292,7 @@
     },
     "16": {
       "id": 16,
-      "order": 3,
+      "order": 2,
       "title": "Video",
       "slug": "video",
       "type": "video",
@@ -2301,7 +2301,7 @@
     },
     "17": {
       "id": 17,
-      "order": 17,
+      "order": 16,
       "title": "Shop and stock",
       "slug": "shop-and-stock",
       "type": "merch",

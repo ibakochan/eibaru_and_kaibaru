@@ -7204,6 +7204,20 @@ class ClubViewSet(viewsets.ModelViewSet):
         # Convert to list for ordering logic
         section_list = list(sections.values())
 
+        def _numbered_sections(items):
+            """Sections that take a 表示順 slot.
+
+            A header stored at 0 stands outside the sequence. An older header
+            that still has a positive order stays in it.
+            """
+            header_aside = any(
+                item.get("type") == "header" and int(item.get("order") or 0) < 1
+                for item in items
+            )
+            if not header_aside:
+                return items
+            return [item for item in items if item.get("type") != "header"]
+
         # ----- RULE ENFORCEMENT -----
 
         has_join = any(
@@ -7243,19 +7257,21 @@ class ClubViewSet(viewsets.ModelViewSet):
 
         # ----- ADD SECTION -----
         if action_type == "add":
-            total_sections = len(section_list)
+            # The header is not part of 表示順. It stays at 0 and does not take a slot.
+            if section_type == "header":
+                order = 0
+            else:
+                pool = _numbered_sections(section_list)
+                try:
+                    order = int(requested_order)
+                except (TypeError, ValueError):
+                    order = len(pool) + 1
 
-            try:
-                order = int(requested_order)
-            except (TypeError, ValueError):
-                order = total_sections + 1
+                order = max(1, min(order, len(pool) + 1))
 
-            order = max(1, min(order, total_sections + 1))
-
-            # Shift existing sections down
-            for section in section_list:
-                if section["order"] >= order:
-                    section["order"] += 1
+                for section in pool:
+                    if section["order"] >= order:
+                        section["order"] += 1
 
             new_id = next_id
             page_content["next_section_id"] = new_id + 1
@@ -7454,30 +7470,29 @@ class ClubViewSet(viewsets.ModelViewSet):
                 if video is not None and video.file:
                     section["video_url"] = video.file.url
                     
-             # ---- order update ----
-            try:
-                new_order = int(requested_order)
-            except (TypeError, ValueError):
-                new_order = old_order
-                    
-            total_sections = len(section_list)
-            new_order = max(1, min(new_order, total_sections))
-        
-            if new_order != old_order:
-                for s in section_list:
-                    if s["id"] == section["id"]:
-                        continue
-        
-                    if new_order > old_order:
-                        # moving down
-                        if old_order < s["order"] <= new_order:
-                            s["order"] -= 1
-                    else:
-                        # moving up
-                        if new_order <= s["order"] < old_order:
-                            s["order"] += 1
-        
-                section["order"] = new_order
+            # The header has no 表示順, so editing it does not move other sections.
+            if section.get("type") != "header":
+                try:
+                    new_order = int(requested_order)
+                except (TypeError, ValueError):
+                    new_order = old_order
+
+                pool = _numbered_sections(section_list)
+                new_order = max(1, min(new_order, len(pool)))
+
+                if new_order != old_order:
+                    for s in pool:
+                        if s["id"] == section["id"]:
+                            continue
+
+                        if new_order > old_order:
+                            if old_order < s["order"] <= new_order:
+                                s["order"] -= 1
+                        else:
+                            if new_order <= s["order"] < old_order:
+                                s["order"] += 1
+
+                    section["order"] = new_order
         
         
         # ----- ADD SLIDE -----
@@ -7658,10 +7673,11 @@ class ClubViewSet(viewsets.ModelViewSet):
                 s for s in section_list if s["id"] != int(section_id)
             ]
 
-            # Close ordering gap
-            for section in section_list:
-                if section["order"] > removed_order:
-                    section["order"] -= 1
+            # A header at 0 is outside 表示順, so removing it leaves the others put.
+            if not (removed_section.get("type") == "header" and int(removed_order or 0) < 1):
+                for section in section_list:
+                    if section["order"] > removed_order:
+                        section["order"] -= 1
 
         # ----- REBUILD SECTIONS DICT -----
         sections.clear()
