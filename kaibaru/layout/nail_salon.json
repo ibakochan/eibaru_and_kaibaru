@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "next_section_id": 14,
+  "next_section_id": 15,
   "sections": {
     "1": {
       "id": 1,
@@ -2337,6 +2337,15 @@
       "type": "inquiry",
       "icon": "contact",
       "show_in_menu": false
+    },
+    "14": {
+      "id": 14,
+      "order": 13,
+      "title": "物販・在庫",
+      "slug": "shop-and-stock",
+      "type": "merch",
+      "icon": "payment",
+      "show_in_menu": true
     }
   },
   "sticky_nav": {

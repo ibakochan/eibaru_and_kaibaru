@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "next_section_id": 17,
+  "next_section_id": 18,
   "sections": {
     "1": {
       "id": 1,
@@ -2298,6 +2298,15 @@
       "type": "video",
       "show_in_menu": true,
       "video_url": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/sports/hero.mp4"
+    },
+    "17": {
+      "id": 17,
+      "order": 17,
+      "title": "Shop and stock",
+      "slug": "shop-and-stock",
+      "type": "merch",
+      "icon": "payment",
+      "show_in_menu": true
     }
   },
   "sticky_nav": {

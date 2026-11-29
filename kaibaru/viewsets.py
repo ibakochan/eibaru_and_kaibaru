@@ -7164,7 +7164,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         section_type = request.data.get("type", "custom")
         icon = request.data.get("icon")
 
-        ALLOWED_TYPES = {"custom", "schedule", "join", "member", "teacher", "slideshow", "header", "memberplans", "event", "inquiry", "video", "news"}
+        ALLOWED_TYPES = {"custom", "schedule", "join", "member", "teacher", "slideshow", "header", "memberplans", "event", "inquiry", "video", "news", "merch"}
 
         if action_type not in {"add", "remove", "edit", "add_slide", "remove_slide", "update_slide", "set_sticky_nav"}:
             return Response(
@@ -7233,7 +7233,7 @@ class ClubViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        UNIQUE_TYPES = {"join", "member", "teacher", "header", "memberplans", "inquiry"}
+        UNIQUE_TYPES = {"join", "member", "teacher", "header", "memberplans", "inquiry", "merch"}
         if action_type == "add" and section_type in UNIQUE_TYPES:
             if any(s.get("type") == section_type for s in section_list):
                 return Response(

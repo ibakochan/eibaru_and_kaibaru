@@ -28,7 +28,7 @@ MEMBER_ONLY_TYPES = ("join", "member", "teacher", "memberplans")
 CANVAS_WIDTH = 1205
 ALLOWED_TYPES = {
     "custom", "schedule", "service_schedule", "join", "member", "teacher",
-    "staff", "slideshow", "header", "memberplans", "inquiry", "video",
+    "staff", "slideshow", "header", "memberplans", "inquiry", "video", "merch",
 }
 ICONS = {
     "home", "schedule", "access", "contact", "phone", "time", "join",
@@ -105,12 +105,12 @@ class LayoutTemplateFileTests(SimpleTestCase):
 
         types = [s["type"] for s in ordered]
         if key in RESERVATION_TEMPLATE_KEYS:
-            required = ["header", "slideshow", "service_schedule", "inquiry", "video", "staff"]
+            required = ["header", "slideshow", "service_schedule", "inquiry", "video", "staff", "merch"]
             for banned in MEMBER_ONLY_TYPES:
                 self.assertNotIn(banned, types, banned)
             self.assertNotIn("schedule", types)
         else:
-            required = ["header", "slideshow", "schedule", "inquiry", "video"]
+            required = ["header", "slideshow", "schedule", "inquiry", "video", "merch"]
             required.extend(MEMBER_ONLY_TYPES)
         for unique in required:
             self.assertEqual(types.count(unique), 1, unique)
