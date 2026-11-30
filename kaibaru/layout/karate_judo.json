@@ -29,7 +29,7 @@
           "id": "3c74f40d-d1bc-5924-8e2d-9b0690162f9c",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/karate/slide-practice.jpg",
           "heading": "心技体を磨く",
-          "subheading": "伝統を守り、未来を育てる道場。「ホーム」の右にある鉛筆マークを押すと、写真も文章も変えられます（写真の例：道場で稽古をしている会員の写真）",
+          "subheading": "伝統を守り、未来を育てる道場。",
           "buttonText": "稽古日程から体験を予約",
           "buttonLink": "",
           "buttonSectionId": 6,
@@ -40,7 +40,7 @@
           "id": "b45e58eb-8b78-55fb-9ad4-93cb204c93c7",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/karate/slide-bow.jpg",
           "heading": "子どもから大人まで",
-          "subheading": "礼儀と自信を育てる稽古（「ホーム」右の鉛筆マークで写真と文章を変更。写真の例：子どもたちが整列して礼をしている写真）",
+          "subheading": "礼儀と自信を育てる稽古",
           "buttonText": "稽古を見る",
           "buttonLink": "",
           "buttonSectionId": 4,
@@ -51,7 +51,7 @@
           "id": "023b1aca-36f4-52af-b503-91b012bfbfa4",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/karate/slide-grading.jpg",
           "heading": "昇級・昇段・大会",
-          "subheading": "目標に向かって、一歩ずつ（「ホーム」右の鉛筆マークで写真と文章を変更。写真の例：昇級審査や大会の様子の写真）",
+          "subheading": "目標に向かって、一歩ずつ",
           "buttonText": "料金を見る",
           "buttonLink": "",
           "buttonSectionId": 7,
@@ -91,136 +91,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "eeb523b3-ffba-5c81-a03d-2646b8ff3cfb",
-            "x": 50,
-            "y": 309,
-            "width": 500,
-            "height": 58.4,
-            "order": 2,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：道場の外観または内観の写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。文章もそこで変えられます。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -230,7 +100,7 @@
             "y": 20,
             "width": 560,
             "height": 66,
-            "order": 3,
+            "order": 2,
             "content": [
               {
                 "type": "heading",
@@ -249,7 +119,7 @@
             "y": 99.80000000000001,
             "width": 560,
             "height": 140,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "block",
@@ -279,7 +149,7 @@
             "y": 253.0,
             "width": 560,
             "height": 148,
-            "order": 5,
+            "order": 4,
             "content": [
               {
                 "type": "list",
@@ -322,7 +192,7 @@
             "y": 430.9,
             "width": 1100,
             "height": 94,
-            "order": 6,
+            "order": 5,
             "content": [
               {
                 "type": "button",
@@ -403,109 +273,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "5de2eb34-78e1-5cd2-95ed-a4798a17dbae",
-            "x": 50,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 3,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：子どもたちが基本の型を行っている写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -515,7 +282,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "heading",
@@ -545,7 +312,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 5,
+            "order": 4,
             "content": [
               {
                 "type": "image",
@@ -560,109 +327,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "9559a024-77be-55e4-bef7-6f15626eca28",
-            "x": 430,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 6,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：大人の会員が組手・型の稽古をしている写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -672,7 +336,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 7,
+            "order": 5,
             "content": [
               {
                 "type": "heading",
@@ -702,7 +366,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 8,
+            "order": 6,
             "content": [
               {
                 "type": "image",
@@ -717,109 +381,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "a5b57325-60a1-5461-9b4d-aeab0e507d12",
-            "x": 810,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 9,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：女性やシニアの会員が稽古している写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -829,7 +390,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 10,
+            "order": 7,
             "content": [
               {
                 "type": "heading",
@@ -1083,7 +644,7 @@
                 "paragraphSize": 0.4,
                 "children": [
                   {
-                    "text": "道場の歩み（実績に合わせて書き換えてください）",
+                    "text": "道場の歩み",
                     "fontSize": 18
                   }
                 ],
@@ -1616,10 +1177,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1642,10 +1199,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1698,10 +1251,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1742,18 +1291,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ これはサンプルの地図です。まず画面左上の「レイアウト編集」（「セクション追加」のとなり）を押してください。文字を消すときと同じように、地図のすぐうしろにカーソルを置いてBackspaceキーを押すと削除できます。地図を追加するには、編集中に文章の上へ出る本のような地図アイコンをクリックし、実際の場所のGoogleマップURLを貼り付けてください。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
               }
             ]
           },
@@ -1771,9 +1308,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "x",
                     "url": "https://x.com",
@@ -1784,9 +1318,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1818,9 +1349,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "facebook",
                     "url": "https://www.facebook.com",
@@ -1831,9 +1359,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1865,9 +1390,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "youtube",
                     "url": "https://www.youtube.com",
@@ -1878,9 +1400,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1912,9 +1431,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "instagram",
                     "url": "https://www.instagram.com",
@@ -1925,9 +1441,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1946,34 +1459,12 @@
             ]
           },
           {
-            "id": "90c7d060-e59d-5427-b28a-1946ee65b674",
-            "x": 50,
-            "y": 696.1,
-            "width": 1100,
-            "height": 72,
-            "order": 8,
-            "content": [
-              {
-                "type": "block",
-                "align": "center",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "今は各サイトのホームへのリンクです。自分のページがあれば、レイアウト編集でアイコンをクリックしてURLを貼ってください。無ければ枠の青い鉛筆から「ボックスを削除」。",
-                    "fontSize": 15,
-                    "italic": true
-                  }
-                ]
-              }
-            ]
-          },
-          {
             "id": "3a10ba63-d317-5e7e-b2df-6f8a820a789b",
             "x": 50,
             "y": 784.1,
             "width": 1100,
             "height": 94,
-            "order": 9,
+            "order": 8,
             "content": [
               {
                 "type": "button",

@@ -29,7 +29,7 @@
           "id": "b4238128-7a53-557b-a338-deb87f838e36",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/eikaiwa/slide-conversation.jpg",
           "heading": "英語で、世界とつながる",
-          "subheading": "初心者からビジネスまで英会話レッスン。「ホーム」の右にある鉛筆マークを押すと、写真も文章も変えられます（写真の例：講師と生徒が楽しく英会話をしている写真）",
+          "subheading": "初心者からビジネスまで英会話レッスン。",
           "buttonText": "レッスン日程から体験を予約",
           "buttonLink": "",
           "buttonSectionId": 7,
@@ -40,7 +40,7 @@
           "id": "050a2310-c875-5701-9961-7e89df79866c",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/eikaiwa/slide-small-group.jpg",
           "heading": "楽しく話して身につく",
-          "subheading": "少人数・マンツーマンで会話中心（「ホーム」右の鉛筆マークで写真と文章を変更。写真の例：少人数のレッスン風景）",
+          "subheading": "少人数・マンツーマンで会話中心",
           "buttonText": "コースを見る",
           "buttonLink": "",
           "buttonSectionId": 4,
@@ -51,7 +51,7 @@
           "id": "0b748f1b-0f5d-5baf-abf6-d9f2b7843491",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/eikaiwa/slide-exterior.jpg",
           "heading": "まずは無料体験レッスン",
-          "subheading": "あなたに合ったコースをご提案します（「ホーム」右の鉛筆マークで写真と文章を変更。写真の例：教室の外観や入口の写真）",
+          "subheading": "あなたに合ったコースをご提案します",
           "buttonText": "料金を見る",
           "buttonLink": "",
           "buttonSectionId": 8,
@@ -91,136 +91,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "388b6df9-de87-515a-a6c0-7e68291b4703",
-            "x": 50,
-            "y": 309,
-            "width": 500,
-            "height": 58.4,
-            "order": 2,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：講師と生徒が笑顔でレッスンしている写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。文章もそこで変えられます。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -230,7 +100,7 @@
             "y": 20,
             "width": 560,
             "height": 66,
-            "order": 3,
+            "order": 2,
             "content": [
               {
                 "type": "heading",
@@ -249,7 +119,7 @@
             "y": 99.80000000000001,
             "width": 560,
             "height": 140,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "block",
@@ -279,7 +149,7 @@
             "y": 253.0,
             "width": 560,
             "height": 148,
-            "order": 5,
+            "order": 4,
             "content": [
               {
                 "type": "list",
@@ -322,7 +192,7 @@
             "y": 430.9,
             "width": 1100,
             "height": 94,
-            "order": 6,
+            "order": 5,
             "content": [
               {
                 "type": "button",
@@ -403,109 +273,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "6478356f-d651-5913-8b27-0a180342ea40",
-            "x": 50,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 3,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：子どもたちが英語で遊びながら学ぶ写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -515,7 +282,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "heading",
@@ -545,7 +312,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 5,
+            "order": 4,
             "content": [
               {
                 "type": "image",
@@ -560,109 +327,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "ab7909e5-2b65-5ea4-8734-1629aea54290",
-            "x": 430,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 6,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：大人のグループレッスンの写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -672,7 +336,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 7,
+            "order": 5,
             "content": [
               {
                 "type": "heading",
@@ -702,7 +366,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 8,
+            "order": 6,
             "content": [
               {
                 "type": "image",
@@ -717,109 +381,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "f9cb2718-1c6d-59e5-a64b-75ba365889a9",
-            "x": 810,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 9,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：ビジネスパーソンがレッスンを受けている写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -829,7 +390,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 10,
+            "order": 7,
             "content": [
               {
                 "type": "heading",
@@ -1088,109 +649,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "bdf3067c-5cfe-56d8-bc68-a9b9029c9006",
-            "x": 50,
-            "y": 347.1,
-            "width": 340,
-            "height": 41.6,
-            "order": 3,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：グループレッスンの様子",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -1200,7 +658,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "image",
@@ -1215,109 +673,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "dc7f3d74-4844-5a9b-88c7-2c71576ee8b2",
-            "x": 430,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 5,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：マンツーマンレッスンの様子",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -1327,7 +682,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 6,
+            "order": 4,
             "content": [
               {
                 "type": "image",
@@ -1342,109 +697,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "f3cc435e-9307-59ab-9d55-776d823d4d0e",
-            "x": 810,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 7,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ 左上の「レイアウト編集」でこの写真を変更（この枠に写真をドラッグ。文字もそこで変更）：イベント・ハロウィンパーティーなどの写真",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           }
@@ -1508,7 +760,7 @@
                 "paragraphSize": 0.4,
                 "children": [
                   {
-                    "text": "受講生からいただいた声です（実際の声に書き換えてください）。",
+                    "text": "受講生からいただいた声です。",
                     "fontSize": 18
                   }
                 ],
@@ -1863,10 +1115,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1889,10 +1137,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1945,10 +1189,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               }
@@ -1974,18 +1214,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ これはサンプルの地図です。まず画面左上の「レイアウト編集」（「セクション追加」のとなり）を押してください。文字を消すときと同じように、地図のすぐうしろにカーソルを置いてBackspaceキーを押すと削除できます。地図を追加するには、編集中に文章の上へ出る本のような地図アイコンをクリックし、実際の場所のGoogleマップURLを貼り付けてください。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
               }
             ]
           },
@@ -2003,9 +1231,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "x",
                     "url": "https://x.com",
@@ -2016,9 +1241,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2050,9 +1272,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "facebook",
                     "url": "https://www.facebook.com",
@@ -2063,9 +1282,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2097,9 +1313,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "youtube",
                     "url": "https://www.youtube.com",
@@ -2110,9 +1323,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2144,9 +1354,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "instagram",
                     "url": "https://www.instagram.com",
@@ -2157,9 +1364,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2178,34 +1382,12 @@
             ]
           },
           {
-            "id": "54afb55e-ae99-566f-b0bb-f5f02ff8ceda",
-            "x": 50,
-            "y": 696.1,
-            "width": 1100,
-            "height": 72,
-            "order": 8,
-            "content": [
-              {
-                "type": "block",
-                "align": "center",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "今は各サイトのホームへのリンクです。自分のページがあれば、レイアウト編集でアイコンをクリックしてURLを貼ってください。無ければ枠の青い鉛筆から「ボックスを削除」。",
-                    "fontSize": 15,
-                    "italic": true
-                  }
-                ]
-              }
-            ]
-          },
-          {
             "id": "7cda1aef-d46e-5ae7-98ba-818ada32ba86",
             "x": 50,
             "y": 784.1,
             "width": 1100,
             "height": 94,
-            "order": 9,
+            "order": 8,
             "content": [
               {
                 "type": "button",

@@ -29,7 +29,7 @@
           "id": "3a8988da-85bd-564a-bd60-cbe14be234c4",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/music/slide-playing.jpg",
           "heading": "Enjoy playing more",
-          "subheading": "Piano, guitar, voice, and drums. Use the pencil on Home to change this photo and this text. Photo idea: a student playing.",
+          "subheading": "Piano, guitar, voice, and drums.",
           "buttonText": "Book a trial lesson",
           "buttonLink": "",
           "buttonSectionId": 6,
@@ -40,7 +40,7 @@
           "id": "b093909f-25a6-5581-a7e1-e3cfa69a6dd0",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/music/slide-lesson.jpg",
           "heading": "Children and adults",
-          "subheading": "Progress at your own pace. Use the pencil on Home to change the photo and the text. Photo idea: a teacher with a student.",
+          "subheading": "Progress at your own pace.",
           "buttonText": "See the lessons",
           "buttonLink": "",
           "buttonSectionId": 4,
@@ -51,7 +51,7 @@
           "id": "fe851d9c-a977-5987-b7b3-fbd0a0b9b69a",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/music/slide-recital.jpg",
           "heading": "A recital, when the piece is ready",
-          "subheading": "A stage for the work you've been doing. Use the pencil on Home to change the photo and the text. Photo idea: a recital.",
+          "subheading": "A stage for the work you've been doing.",
           "buttonText": "See the monthly fee",
           "buttonLink": "",
           "buttonSectionId": 7,
@@ -91,114 +91,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ]
           },
@@ -215,7 +107,7 @@
                 "paragraphSize": 0.2,
                 "children": [
                   {
-                    "text": "Replace this photo: a lesson room, with an instrument in frame. Open Edit layout at the top left and drop a photo on this frame. You can change the text there too.",
+                    "text": "You can change the text there too.",
                     "fontSize": 14,
                     "italic": true
                   }
@@ -403,109 +295,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "f13f241a-9b9e-52ad-b8c8-8c11a22f8d5c",
-            "x": 50,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 3,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "Replace this photo from Edit layout at the top left. Drop a photo on this frame, and edit the text there too. Photo idea: a student at the piano.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -515,7 +304,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "heading",
@@ -545,7 +334,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 5,
+            "order": 4,
             "content": [
               {
                 "type": "image",
@@ -560,109 +349,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "e00a2d4e-7d14-5ee4-892d-fd33fd71effc",
-            "x": 430,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 6,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "Replace this photo from Edit layout at the top left. Drop a photo on this frame, and edit the text there too. Photo idea: a student with a guitar.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -672,7 +358,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 7,
+            "order": 5,
             "content": [
               {
                 "type": "heading",
@@ -702,7 +388,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 8,
+            "order": 6,
             "content": [
               {
                 "type": "image",
@@ -717,109 +403,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "a7783d26-0350-50cc-b7dd-64c018f69d46",
-            "x": 810,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 9,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "Replace this photo from Edit layout at the top left. Drop a photo on this frame, and edit the text there too. Photo idea: a voice lesson or a drum lesson.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -829,7 +412,7 @@
             "y": 426.90000000000003,
             "width": 340,
             "height": 119,
-            "order": 10,
+            "order": 7,
             "content": [
               {
                 "type": "heading",
@@ -1112,109 +695,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "e1aeb4f8-a69d-57b1-9887-38e80ab4b9b0",
-            "x": 50,
-            "y": 347.1,
-            "width": 340,
-            "height": 41.6,
-            "order": 3,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "Replace this photo from Edit layout at the top left. Drop a photo on this frame, and edit the text there too. Photo idea: a show, on stage.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -1224,7 +704,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "image",
@@ -1239,109 +719,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "b588b940-95c6-5fad-ac61-5436a052e61a",
-            "x": 430,
-            "y": 347.1,
-            "width": 340,
-            "height": 41.6,
-            "order": 5,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "Replace this photo from Edit layout at the top left. Drop a photo on this frame, and edit the text there too. Photo idea: the performers together.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -1351,7 +728,7 @@
             "y": 148.1,
             "width": 340,
             "height": 195,
-            "order": 6,
+            "order": 4,
             "content": [
               {
                 "type": "image",
@@ -1366,109 +743,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "b63f5157-ed61-5e80-be86-81eaa612bc94",
-            "x": 810,
-            "y": 347.1,
-            "width": 340,
-            "height": 66,
-            "order": 7,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "Replace this photo from Edit layout at the top left. Drop a photo on this frame, and edit the text there too. Photo idea: a rehearsal.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           }
@@ -1863,10 +1137,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1889,10 +1159,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1945,10 +1211,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               }
@@ -1974,18 +1236,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "This is a sample map. Open Edit layout at the top left, next to Add section. Put the cursor just after the map and press Backspace to remove it. To add yours, click the map icon that appears above the text while you are editing, and paste the Google Maps link for the real place.",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
               }
             ]
           },
@@ -2003,9 +1253,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "x",
                     "url": "https://x.com",
@@ -2016,9 +1263,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2050,9 +1294,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "facebook",
                     "url": "https://www.facebook.com",
@@ -2063,9 +1304,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2097,9 +1335,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "youtube",
                     "url": "https://www.youtube.com",
@@ -2110,9 +1345,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2144,9 +1376,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "instagram",
                     "url": "https://www.instagram.com",
@@ -2157,9 +1386,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2178,34 +1404,12 @@
             ]
           },
           {
-            "id": "0d41dac7-47c0-52da-9aba-8860696b785b",
-            "x": 50,
-            "y": 696.1,
-            "width": 1100,
-            "height": 72,
-            "order": 8,
-            "content": [
-              {
-                "type": "block",
-                "align": "center",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "These icons currently go to the sites' home pages. If you have your own page, open Edit layout, click the icon, and paste the link. If you don't want them, use the blue pencil on the frame and choose Delete box.",
-                    "fontSize": 15,
-                    "italic": true
-                  }
-                ]
-              }
-            ]
-          },
-          {
             "id": "d15499f4-2a75-59ab-b8a2-bcad9d680113",
             "x": 50,
             "y": 784.1,
             "width": 1100,
             "height": 94,
-            "order": 9,
+            "order": 8,
             "content": [
               {
                 "type": "button",

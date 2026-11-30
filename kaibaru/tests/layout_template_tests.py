@@ -215,7 +215,6 @@ class LayoutTemplateFileTests(SimpleTestCase):
         self.assertEqual([b["order"] for b in boxes], list(range(1, len(boxes) + 1)))
         self.assertEqual(len({b["id"] for b in boxes}), len(boxes))
 
-        images = captions = 0
         for box in boxes:
             self.assertGreaterEqual(box["x"], 0)
             self.assertLessEqual(box["x"] + box["width"], CANVAS_WIDTH)
@@ -223,14 +222,14 @@ class LayoutTemplateFileTests(SimpleTestCase):
             self.assertTrue(box["content"])
             for node in walk(box["content"]):
                 if node.get("type") == "image":
-                    images += 1
                     self.assertTrue(node["url"].startswith(EXAMPLE_PIC_PREFIX))
                 elif node.get("type") == "button":
                     self.assertIn(str(node["sectionId"]), sections)
                 for child in node.get("children", []):
-                    if "text" in child and "この写真を変更" in child["text"]:
-                        captions += 1
-        self.assertEqual(images, captions, "every picture needs a caption")
+                    text = child.get("text") or ""
+                    self.assertNotIn("この写真を変更", text)
+                    self.assertNotIn("レイアウト編集", text)
+                    self.assertNotIn("鉛筆", text)
 
         # boxes are absolutely positioned on desktop: they must not overlap
         for i, a in enumerate(boxes):

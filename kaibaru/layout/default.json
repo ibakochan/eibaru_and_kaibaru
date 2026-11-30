@@ -29,7 +29,7 @@
           "id": "20aa914c-24ec-503b-89e3-0f005e0ed9b8",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/default/slide-group.jpg",
           "heading": "〇〇クラブへようこそ",
-          "subheading": "初めての方も、経験者の方も大歓迎です。「ホーム」の右にある鉛筆マークを押すと、写真も文章も変えられます（写真の例：クラブの雰囲気が伝わる集合写真や活動風景）",
+          "subheading": "初めての方も、経験者の方も大歓迎です。",
           "buttonText": "スケジュールから体験を予約",
           "buttonLink": "",
           "buttonSectionId": 5,
@@ -40,7 +40,7 @@
           "id": "db6b786c-f995-58cd-9a8b-b5d04b49cc50",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/default/slide-members.jpg",
           "heading": "みんなで楽しく続ける",
-          "subheading": "無理なく、自分のペースで（「ホーム」右の鉛筆マークで写真と文章を変更。写真の例：メンバーが楽しんでいる様子の写真）",
+          "subheading": "無理なく、自分のペースで",
           "buttonText": "特徴を見る",
           "buttonLink": "",
           "buttonSectionId": 4,
@@ -51,7 +51,7 @@
           "id": "25f37a89-e409-5d2c-85bd-59bab88e5a87",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/default/slide-entrance.jpg",
           "heading": "通いやすい料金プラン",
-          "subheading": "目的に合わせて選べます（「ホーム」右の鉛筆マークで写真と文章を変更。写真の例：クラブの外観や入口の写真）",
+          "subheading": "目的に合わせて選べます",
           "buttonText": "料金を見る",
           "buttonLink": "",
           "buttonSectionId": 6,
@@ -91,136 +91,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "70eb0943-c865-5892-8da2-cebe3c8e7aff",
-            "x": 50,
-            "y": 309,
-            "width": 500,
-            "height": 58.4,
-            "order": 2,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：クラブの代表者や活動風景の写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。文章もそこで変えられます。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ],
-                "align": "center"
               }
             ]
           },
@@ -230,7 +100,7 @@
             "y": 20,
             "width": 560,
             "height": 66,
-            "order": 3,
+            "order": 2,
             "content": [
               {
                 "type": "heading",
@@ -249,7 +119,7 @@
             "y": 99.80000000000001,
             "width": 560,
             "height": 172,
-            "order": 4,
+            "order": 3,
             "content": [
               {
                 "type": "block",
@@ -279,7 +149,7 @@
             "y": 285.3,
             "width": 560,
             "height": 148,
-            "order": 5,
+            "order": 4,
             "content": [
               {
                 "type": "list",
@@ -322,7 +192,7 @@
             "y": 463.2,
             "width": 1100,
             "height": 94,
-            "order": 6,
+            "order": 5,
             "content": [
               {
                 "type": "button",
@@ -972,10 +842,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -998,10 +864,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -1054,10 +916,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "color": "#ffffff"
                   }
                 ]
               }
@@ -1083,18 +941,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "paragraphSize": 0.2,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ これはサンプルの地図です。まず画面左上の「レイアウト編集」（「セクション追加」のとなり）を押してください。文字を消すときと同じように、地図のすぐうしろにカーソルを置いてBackspaceキーを押すと削除できます。地図を追加するには、編集中に文章の上へ出る本のような地図アイコンをクリックし、実際の場所のGoogleマップURLを貼り付けてください。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
               }
             ]
           },
@@ -1112,9 +958,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "x",
                     "url": "https://x.com",
@@ -1125,9 +968,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1159,9 +999,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "facebook",
                     "url": "https://www.facebook.com",
@@ -1172,9 +1009,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1206,9 +1040,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "youtube",
                     "url": "https://www.youtube.com",
@@ -1219,9 +1050,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1253,9 +1081,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "instagram",
                     "url": "https://www.instagram.com",
@@ -1266,9 +1091,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -1287,34 +1109,12 @@
             ]
           },
           {
-            "id": "211f71fb-cc11-5b11-a4f2-1d426e7600b3",
-            "x": 50,
-            "y": 696.1,
-            "width": 1100,
-            "height": 72,
-            "order": 8,
-            "content": [
-              {
-                "type": "block",
-                "align": "center",
-                "paragraphSize": 0.2,
-                "children": [
-                  {
-                    "text": "今は各サイトのホームへのリンクです。自分のページがあれば、レイアウト編集でアイコンをクリックしてURLを貼ってください。無ければ枠の青い鉛筆から「ボックスを削除」。",
-                    "fontSize": 15,
-                    "italic": true
-                  }
-                ]
-              }
-            ]
-          },
-          {
             "id": "fb0a6747-ecaf-5d9f-9f3a-224b4c5932e8",
             "x": 50,
             "y": 784.1,
             "width": 1100,
             "height": 94,
-            "order": 9,
+            "order": 8,
             "content": [
               {
                 "type": "button",

@@ -29,7 +29,7 @@
           "id": "hair-slide-1",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/hair_salon/entrance.jpg",
           "heading": "はじめての方も、かかりつけに。",
-          "subheading": "写真と文章は「ホーム」右の鉛筆マークから変更できます（写真の例：サロンの入口）。",
+          "subheading": "",
           "buttonText": "予約する",
           "buttonLink": "",
           "buttonSectionId": 11,
@@ -40,7 +40,7 @@
           "id": "hair-slide-2",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/hair_salon/haircut.jpg",
           "heading": "なりたい印象から、一緒に。",
-          "subheading": "写真と文章は「ホーム」右の鉛筆マークから変更できます（写真の例：カットの様子）。",
+          "subheading": "",
           "buttonText": "スタッフを見る",
           "buttonLink": "",
           "buttonSectionId": 7,
@@ -51,7 +51,7 @@
           "id": "hair-slide-3",
           "image": "https://storage.googleapis.com/sitepicsforkaibaru/layouts/hair_salon/color.jpg",
           "heading": "色も、質感も、相談しながら。",
-          "subheading": "写真と文章は「ホーム」右の鉛筆マークから変更できます（写真の例：カラーの様子）。",
+          "subheading": "",
           "buttonText": "メニュー・予約へ",
           "buttonLink": "",
           "buttonSectionId": 11,
@@ -99,157 +99,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
             "order": 1
-          },
-          {
-            "id": "about-cap",
-            "x": 40,
-            "y": 362,
-            "width": 560,
-            "height": 96,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：スタイリングスペースの写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 2
           },
           {
             "id": "about-title",
@@ -269,7 +121,7 @@
                 ]
               }
             ],
-            "order": 3
+            "order": 2
           },
           {
             "id": "about-copy",
@@ -290,7 +142,7 @@
                 ]
               }
             ],
-            "order": 4
+            "order": 3
           },
           {
             "id": "about-list",
@@ -333,7 +185,7 @@
                 ]
               }
             ],
-            "order": 5
+            "order": 4
           },
           {
             "id": "about-button",
@@ -355,7 +207,7 @@
                 ]
               }
             ],
-            "order": 6
+            "order": 5
           }
         ]
       }
@@ -421,193 +273,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
             "order": 2
-          },
-          {
-            "id": "look-cap-0",
-            "x": 50,
-            "y": 570,
-            "width": 320,
-            "height": 88,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：ボブの仕上がり。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 3
           },
           {
             "id": "look-title-0",
@@ -627,7 +295,7 @@
                 ]
               }
             ],
-            "order": 4
+            "order": 3
           },
           {
             "id": "look-body-0",
@@ -648,7 +316,7 @@
                 ]
               }
             ],
-            "order": 5
+            "order": 4
           },
           {
             "id": "look-photo-1",
@@ -670,193 +338,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
-            "order": 6
-          },
-          {
-            "id": "look-cap-1",
-            "x": 442,
-            "y": 570,
-            "width": 320,
-            "height": 88,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：ロングの仕上がり。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 7
+            "order": 5
           },
           {
             "id": "look-title-1",
@@ -876,7 +360,7 @@
                 ]
               }
             ],
-            "order": 8
+            "order": 6
           },
           {
             "id": "look-body-1",
@@ -897,7 +381,7 @@
                 ]
               }
             ],
-            "order": 9
+            "order": 7
           },
           {
             "id": "look-photo-2",
@@ -919,193 +403,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
-            "order": 10
-          },
-          {
-            "id": "look-cap-2",
-            "x": 834,
-            "y": 570,
-            "width": 320,
-            "height": 88,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：ショートの仕上がり。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 11
+            "order": 8
           },
           {
             "id": "look-title-2",
@@ -1125,7 +425,7 @@
                 ]
               }
             ],
-            "order": 12
+            "order": 9
           },
           {
             "id": "look-body-2",
@@ -1146,7 +446,7 @@
                 ]
               }
             ],
-            "order": 13
+            "order": 10
           }
         ]
       }
@@ -1221,121 +521,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
             "order": 2
-          },
-          {
-            "id": "salon-cap-0",
-            "x": 40,
-            "y": 364,
-            "width": 360,
-            "height": 88,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：シャンプー台の写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 3
           },
           {
             "id": "salon-title-0",
@@ -1355,7 +543,7 @@
                 ]
               }
             ],
-            "order": 4
+            "order": 3
           },
           {
             "id": "salon-body-0",
@@ -1376,7 +564,7 @@
                 ]
               }
             ],
-            "order": 5
+            "order": 4
           },
           {
             "id": "salon-photo-1",
@@ -1398,121 +586,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
-            "order": 6
-          },
-          {
-            "id": "salon-cap-1",
-            "x": 422,
-            "y": 364,
-            "width": 360,
-            "height": 88,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：カウンセリングの写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 7
+            "order": 5
           },
           {
             "id": "salon-title-1",
@@ -1532,7 +608,7 @@
                 ]
               }
             ],
-            "order": 8
+            "order": 6
           },
           {
             "id": "salon-body-1",
@@ -1553,7 +629,7 @@
                 ]
               }
             ],
-            "order": 9
+            "order": 7
           },
           {
             "id": "salon-photo-2",
@@ -1575,121 +651,9 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
-              },
-              {
-                "type": "block",
-                "children": [
-                  {
-                    "text": "",
-                    "fontSize": 22
-                  }
-                ]
               }
             ],
-            "order": 10
-          },
-          {
-            "id": "salon-cap-2",
-            "x": 804,
-            "y": 364,
-            "width": 360,
-            "height": 88,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ この写真を変更：スタッフ集合の写真。左上の「レイアウト編集」を押し、この枠に写真をドラッグすると変わります。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 11
+            "order": 8
           },
           {
             "id": "salon-title-2",
@@ -1709,7 +673,7 @@
                 ]
               }
             ],
-            "order": 12
+            "order": 9
           },
           {
             "id": "salon-body-2",
@@ -1730,7 +694,7 @@
                 ]
               }
             ],
-            "order": 13
+            "order": 10
           }
         ]
       }
@@ -1957,7 +921,7 @@
                 "align": "center",
                 "children": [
                   {
-                    "text": "来店前によくいただく質問です。文章はレイアウト編集で書き換えられます。",
+                    "text": "来店前によくいただく質問です。",
                     "fontSize": 18
                   }
                 ]
@@ -2177,11 +1141,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "fontSize": 18,
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -2204,11 +1163,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "fontSize": 18,
-                    "color": "#ffffff"
                   }
                 ]
               },
@@ -2261,11 +1215,6 @@
                         "color": "#ffffff"
                       }
                     ]
-                  },
-                  {
-                    "text": " ",
-                    "fontSize": 18,
-                    "color": "#ffffff"
                   }
                 ]
               }
@@ -2291,18 +1240,6 @@
                     "text": ""
                   }
                 ]
-              },
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "▲ これはサンプルの地図です。まず画面左上の「レイアウト編集」を押してください。地図のうしろにカーソルを置いてBackspaceキーで削除できます。追加するときは、文章の上の地図アイコンから実際のGoogleマップURLを貼ってください。",
-                    "fontSize": 14,
-                    "italic": true
-                  }
-                ]
               }
             ],
             "order": 3
@@ -2320,9 +1257,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "x",
                     "url": "https://x.com",
@@ -2333,9 +1267,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2367,9 +1298,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "facebook",
                     "url": "https://www.facebook.com",
@@ -2380,9 +1308,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2414,9 +1339,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "youtube",
                     "url": "https://www.youtube.com",
@@ -2427,9 +1349,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2461,9 +1380,6 @@
                 "paragraphSize": 0.15,
                 "children": [
                   {
-                    "text": ""
-                  },
-                  {
                     "type": "icon",
                     "icon": "instagram",
                     "url": "https://www.instagram.com",
@@ -2474,9 +1390,6 @@
                         "text": ""
                       }
                     ]
-                  },
-                  {
-                    "text": ""
                   }
                 ]
               },
@@ -2494,28 +1407,6 @@
               }
             ],
             "order": 7
-          },
-          {
-            "id": "access-note",
-            "x": 40,
-            "y": 700,
-            "width": 1120,
-            "height": 72,
-            "content": [
-              {
-                "type": "block",
-                "paragraphSize": 0.4,
-                "align": "center",
-                "children": [
-                  {
-                    "text": "今は各サイトのホームへのリンクです。自分のページがあれば、レイアウト編集でアイコンをクリックしてURLを貼ってください。無ければ枠の青い鉛筆から「ボックスを削除」。",
-                    "fontSize": 15,
-                    "italic": true
-                  }
-                ]
-              }
-            ],
-            "order": 8
           },
           {
             "id": "access-inquiry",
@@ -2537,7 +1428,7 @@
                 ]
               }
             ],
-            "order": 9
+            "order": 8
           }
         ]
       },
