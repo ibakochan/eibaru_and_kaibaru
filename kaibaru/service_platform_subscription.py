@@ -258,6 +258,13 @@ def _next_payment_on(platform_sub):
     return timezone.localtime(platform_sub.current_period_end).date().isoformat()
 
 
+def _next_payment_at(platform_sub):
+    """Exact period end. The proration estimate uses this, not midnight."""
+    if not platform_sub or not platform_sub.current_period_end:
+        return None
+    return timezone.localtime(platform_sub.current_period_end).isoformat()
+
+
 def _owner_billing_scope(user):
     """Subscribed clubs only. Unsubscribed clubs stay out of the next invoice."""
     platform_sub = ensure_platform_subscription(user) if user else None
@@ -519,6 +526,7 @@ def estimate_platform_bill_for_owner(user):
         "total_yen": 0,
         "stripe_application_fee_yen": 0,
         "next_payment_on": None,
+        "next_payment_at": None,
         "clubs": [],
         **empty_cash,
     }
@@ -527,6 +535,7 @@ def estimate_platform_bill_for_owner(user):
 
     platform_sub, clubs, cash_club_ids, use_current = _owner_billing_scope(user)
     next_payment_on = _next_payment_on(platform_sub)
+    next_payment_at = _next_payment_at(platform_sub)
     # While the next charge is still next month, this month's cash is unfinished.
     # The preview shows that fee only after the calendar month changes.
     if use_current:
@@ -546,6 +555,7 @@ def estimate_platform_bill_for_owner(user):
             **cash_fees,
             **domain_fees,
             "next_payment_on": next_payment_on,
+            "next_payment_at": next_payment_at,
             "clubs": [],
             "subscription_yen": domain_yen,
             "total_yen": cash_fees.get("cash_fee_next_yen", 0) + domain_yen,
@@ -589,6 +599,7 @@ def estimate_platform_bill_for_owner(user):
         "total_yen": subscription_yen + cash_fee_next_yen,
         "stripe_application_fee_yen": stripe_fee_yen,
         "next_payment_on": next_payment_on,
+        "next_payment_at": next_payment_at,
         "clubs": [
             {
                 "id": club.id,
