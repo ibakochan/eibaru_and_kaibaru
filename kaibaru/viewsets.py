@@ -4717,6 +4717,22 @@ class ClubViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(club, context={"request": request})
         return Response(serializer.data)
 
+    @action(detail=False, methods=["get"], url_path="sites")
+    def sites(self, request):
+        rows = (
+            Club.objects.exclude(subdomain__isnull=True)
+            .exclude(subdomain="")
+            .order_by("subdomain")
+            .values("subdomain", "custom_domain")
+        )
+        return Response([
+            {
+                "subdomain": row["subdomain"],
+                "custom_domain": (row["custom_domain"] or "").strip(),
+            }
+            for row in rows
+        ])
+
     def _owned_club(self, request, subdomain):
         if not request.user.is_authenticated:
             return None, Response(
