@@ -477,6 +477,15 @@ class PlatformSubscription(models.Model):
     current_period_end = models.DateTimeField(null=True, blank=True)
     cancel_at_period_end = models.BooleanField(default=False)
     last_paid_invoice_id = models.CharField(max_length=255, null=True, blank=True)
+    prorated_clubs_yen = models.PositiveIntegerField(default=0)
+    prorated_domains_yen = models.PositiveIntegerField(default=0)
+    prorated_members_yen = models.PositiveIntegerField(default=0)
+    prorated_yen = models.PositiveIntegerField(default=0)
+    prorations_fetched_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the pending Stripe proration lines were last saved. Empty until the first read.",
+    )
     stripe_account_id = models.CharField(max_length=255, null=True, blank=True, unique=True)
     stripe_charges_enabled = models.BooleanField(default=False)
     stripe_payouts_enabled = models.BooleanField(default=False)

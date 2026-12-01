@@ -1,8 +1,14 @@
+from types import SimpleNamespace
+from unittest.mock import patch
+
 from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
 
 from kaibaru.service_platform_subscription import (
     bucket_proration_lines,
+    platform_prorations,
     quantity_change_key,
+    refresh_platform_prorations,
     split_quantity_changes,
 )
 
@@ -104,3 +110,68 @@ class PendingProrationLineTests(SimpleTestCase):
                 "prorated_yen": 0,
             },
         )
+
+
+def _saved_sub():
+    return SimpleNamespace(
+        id=1,
+        stripe_subscription_id="sub_test",
+        stripe_customer_id="cus_test",
+        prorations_fetched_at=timezone.now(),
+        prorated_clubs_yen=5552,
+        prorated_domains_yen=0,
+        prorated_members_yen=0,
+        prorated_yen=5552,
+        save=lambda **kwargs: None,
+    )
+
+
+class SavedProrationTests(SimpleTestCase):
+    @patch("kaibaru.service_platform_subscription.pending_platform_prorations")
+    def test_a_saved_total_is_reused(self, preview):
+        amounts = platform_prorations(_saved_sub())
+        preview.assert_not_called()
+        self.assertEqual(amounts["prorated_clubs_yen"], 5552)
+        self.assertEqual(amounts["prorated_yen"], 5552)
+
+    @patch("kaibaru.service_platform_subscription.pending_platform_prorations")
+    def test_the_first_read_saves_the_stripe_preview(self, preview):
+        preview.return_value = {
+            "prorated_clubs_yen": 5552,
+            "prorated_domains_yen": 0,
+            "prorated_members_yen": 0,
+            "prorated_yen": 5552,
+        }
+        saved = {}
+        sub = SimpleNamespace(
+            id=1,
+            stripe_subscription_id="sub_test",
+            stripe_customer_id="cus_test",
+            prorations_fetched_at=None,
+            prorated_clubs_yen=0,
+            prorated_domains_yen=0,
+            prorated_members_yen=0,
+            prorated_yen=0,
+        )
+
+        def remember(**kwargs):
+            saved["fields"] = kwargs.get("update_fields")
+
+        sub.save = remember
+        amounts = platform_prorations(sub)
+        preview.assert_called_once_with(sub)
+        self.assertEqual(amounts["prorated_clubs_yen"], 5552)
+        self.assertEqual(sub.prorated_yen, 5552)
+        self.assertIsNotNone(sub.prorations_fetched_at)
+        self.assertIn("prorations_fetched_at", saved["fields"])
+
+    @patch("kaibaru.service_platform_subscription.pending_platform_prorations")
+    def test_a_failed_refresh_is_read_again_next_time(self, preview):
+        preview.return_value = None
+        sub = _saved_sub()
+        cleared = {}
+        sub.save = lambda **kwargs: cleared.update(kwargs)
+        amounts = refresh_platform_prorations(sub)
+        self.assertEqual(amounts["prorated_clubs_yen"], 5552)
+        self.assertIsNone(sub.prorations_fetched_at)
+        self.assertEqual(cleared["update_fields"], ["prorations_fetched_at", "updated_at"])

@@ -190,14 +190,14 @@ def issue_custom_certificate(domain):
 
 def _notify_domain_ready(club, platform_sub=None):
     """Tell the owner the domain is live, with any day-rate fee for 次回請求."""
-    from .service_platform_subscription import pending_platform_prorations
+    from .service_platform_subscription import platform_prorations
     from .tasks_emails import send_platform_domain_added_email
 
     domain = club.custom_domain
     prorated_yen = 0
     if platform_sub is not None:
         try:
-            prorations = pending_platform_prorations(platform_sub)
+            prorations = platform_prorations(platform_sub)
             prorated_yen = int(prorations.get("prorated_domains_yen") or 0)
             if prorated_yen <= 0:
                 prorated_yen = int(prorations.get("prorated_yen") or 0)
@@ -349,6 +349,14 @@ def sync_custom_domain_fee(owner_id, club=None, *, include_club_id=None):
             decreases,
         ),
     )
+    if increases:
+        from .service_platform_subscription import refresh_platform_prorations
+
+        platform_sub = PlatformSubscription.objects.filter(
+            stripe_subscription_id=subscription_id,
+        ).first()
+        if platform_sub:
+            refresh_platform_prorations(platform_sub)
 
 
 def publish_domain(club):

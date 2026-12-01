@@ -151,4 +151,12 @@ def sync_worker_quantity(club):
         items=changes,
         proration_behavior="create_prorations",
     )
+    from .models import PlatformSubscription
+    from .service_platform_subscription import refresh_platform_prorations
+
+    platform_sub = PlatformSubscription.objects.filter(
+        stripe_subscription_id=sub.id,
+    ).first()
+    if platform_sub:
+        refresh_platform_prorations(platform_sub)
 

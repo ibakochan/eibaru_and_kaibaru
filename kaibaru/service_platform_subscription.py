@@ -404,8 +404,36 @@ def _preview_invoice_lines(invoice):
     return list(data or [])
 
 
+def _proration_amounts(platform_sub):
+    return {
+        "prorated_clubs_yen": int(getattr(platform_sub, "prorated_clubs_yen", 0) or 0),
+        "prorated_domains_yen": int(getattr(platform_sub, "prorated_domains_yen", 0) or 0),
+        "prorated_members_yen": int(getattr(platform_sub, "prorated_members_yen", 0) or 0),
+        "prorated_yen": int(getattr(platform_sub, "prorated_yen", 0) or 0),
+    }
+
+
+def _store_prorations(platform_sub, amounts):
+    platform_sub.prorated_clubs_yen = int(amounts.get("prorated_clubs_yen") or 0)
+    platform_sub.prorated_domains_yen = int(amounts.get("prorated_domains_yen") or 0)
+    platform_sub.prorated_members_yen = int(amounts.get("prorated_members_yen") or 0)
+    platform_sub.prorated_yen = int(amounts.get("prorated_yen") or 0)
+    platform_sub.prorations_fetched_at = timezone.now()
+    platform_sub.save(update_fields=[
+        "prorated_clubs_yen",
+        "prorated_domains_yen",
+        "prorated_members_yen",
+        "prorated_yen",
+        "prorations_fetched_at",
+        "updated_at",
+    ])
+
+
 def pending_platform_prorations(platform_sub):
-    """Day-rate amounts Stripe will add to this owner's next invoice."""
+    """Day-rate amounts Stripe will add to this owner's next invoice.
+
+    None when Stripe could not be read. An empty bucket is a real zero.
+    """
     empty = bucket_proration_lines([])
     if (
         not platform_sub
@@ -424,8 +452,35 @@ def pending_platform_prorations(platform_sub):
             "[PLATFORM SUB] proration preview failed id=%s",
             platform_sub.id,
         )
-        return empty
+        return None
     return bucket_proration_lines(_preview_invoice_lines(preview))
+
+
+def refresh_platform_prorations(platform_sub):
+    """Read Stripe and replace the saved proration lines."""
+    if not platform_sub:
+        return bucket_proration_lines([])
+    amounts = pending_platform_prorations(platform_sub)
+    if amounts is None:
+        platform_sub.prorations_fetched_at = None
+        platform_sub.save(update_fields=["prorations_fetched_at", "updated_at"])
+        return _proration_amounts(platform_sub)
+    _store_prorations(platform_sub, amounts)
+    return amounts
+
+
+def clear_platform_prorations(platform_sub):
+    """The pending lines were included on a paid invoice."""
+    _store_prorations(platform_sub, bucket_proration_lines([]))
+
+
+def platform_prorations(platform_sub):
+    """Saved day-rate lines. The first read asks Stripe. Later reads do not."""
+    if not platform_sub:
+        return bucket_proration_lines([])
+    if getattr(platform_sub, "prorations_fetched_at", None):
+        return _proration_amounts(platform_sub)
+    return refresh_platform_prorations(platform_sub)
 
 
 def estimate_platform_bill_for_owner(user):
@@ -563,7 +618,7 @@ def platform_billing_detail_for_owner(user):
         }
 
     platform_sub, clubs, cash_club_ids, use_current = _owner_billing_scope(user)
-    prorations = pending_platform_prorations(platform_sub)
+    prorations = platform_prorations(platform_sub)
     bill = {
         **bill,
         **prorations,
@@ -1082,6 +1137,8 @@ def _apply_quantities(platform_sub, mutation):
         up_key=quantity_change_key(f"platform-mut-{mutation.id}-up", increases),
         down_key=quantity_change_key(f"platform-mut-{mutation.id}-down", decreases),
     )
+    if increases:
+        refresh_platform_prorations(platform_sub)
 
 
 def _set_cancel_flag(platform_sub, mutation, cancel):
@@ -1884,7 +1941,7 @@ def _notify_extra_club_added(platform_sub, club_id):
     if not club_id:
         return
     platform_sub.refresh_from_db()
-    prorations = pending_platform_prorations(platform_sub)
+    prorations = platform_prorations(platform_sub)
     prorated_yen = int(prorations.get("prorated_clubs_yen") or 0)
     if prorated_yen <= 0:
         prorated_yen = int(prorations.get("prorated_yen") or 0)
@@ -1915,6 +1972,12 @@ def _invoice_paid_locked(platform_sub, invoice):
     _remember_period(platform_sub, stripe_sub)
     platform_sub.last_paid_invoice_id = invoice["id"]
     platform_sub.save(update_fields=["last_paid_invoice_id", "updated_at"])
+    if invoice.get("billing_reason") in (
+        "subscription_cycle",
+        "subscription_create",
+        "subscription_update",
+    ):
+        clear_platform_prorations(platform_sub)
 
     if invoice.get("billing_reason") == "subscription_cycle":
         _delete_clubs_on_renewal(platform_sub)
