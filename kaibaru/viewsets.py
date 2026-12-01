@@ -4719,16 +4719,20 @@ class ClubViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="sites")
     def sites(self, request):
+        if not request.user.is_authenticated:
+            return Response([])
         rows = (
-            Club.objects.exclude(subdomain__isnull=True)
+            Club.objects.filter(owner=request.user)
+            .exclude(subdomain__isnull=True)
             .exclude(subdomain="")
             .order_by("subdomain")
-            .values("subdomain", "custom_domain")
+            .values("subdomain", "custom_domain", "stripe_subscription_id", "subscription_active")
         )
         return Response([
             {
                 "subdomain": row["subdomain"],
                 "custom_domain": (row["custom_domain"] or "").strip(),
+                "subscribed": bool((row["stripe_subscription_id"] or "").strip()) and bool(row["subscription_active"]),
             }
             for row in rows
         ])
