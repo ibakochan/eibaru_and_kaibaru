@@ -216,7 +216,7 @@ def record_level_progress(member, lesson):
         except (TypeError, ValueError):
             required = 0
         total = combined_counts(row).get(key, 0)
-        if required and total >= required:
+        if required and total >= required and system.milestone_auto_promote:
             row.level += 1
             level_ups.append({
                 "member_id": member.id,

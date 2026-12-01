@@ -1720,6 +1720,7 @@ class LevelSystemSerializer(serializers.ModelSerializer):
             "name",
             "level_names",
             "level_milestones",
+            "milestone_auto_promote",
             "lessons",
         ]
         read_only_fields = ["id", "club"]

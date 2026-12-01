@@ -2208,6 +2208,7 @@ class LevelSystem(models.Model):
     name = models.CharField(max_length=40)
     level_names = models.JSONField(null=True, blank=True)
     level_milestones = models.JSONField(null=True, blank=True)
+    milestone_auto_promote = models.BooleanField(default=False)
     lessons = models.ManyToManyField(
         "Lesson",
         blank=True,
