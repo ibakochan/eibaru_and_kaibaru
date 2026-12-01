@@ -496,7 +496,7 @@
           {
             "id": "look-title-0",
             "x": 40,
-            "y": 460,
+            "y": 372.0,
             "width": 360,
             "height": 48,
             "content": [
@@ -516,7 +516,7 @@
           {
             "id": "look-body-0",
             "x": 40,
-            "y": 516,
+            "y": 484.0,
             "width": 360,
             "height": 120,
             "content": [
@@ -651,7 +651,7 @@
           {
             "id": "look-title-1",
             "x": 422,
-            "y": 460,
+            "y": 372.0,
             "width": 360,
             "height": 48,
             "content": [
@@ -671,7 +671,7 @@
           {
             "id": "look-body-1",
             "x": 422,
-            "y": 516,
+            "y": 484.0,
             "width": 360,
             "height": 120,
             "content": [
@@ -806,7 +806,7 @@
           {
             "id": "look-title-2",
             "x": 804,
-            "y": 460,
+            "y": 372.0,
             "width": 360,
             "height": 48,
             "content": [
@@ -826,7 +826,7 @@
           {
             "id": "look-body-2",
             "x": 804,
-            "y": 516,
+            "y": 484.0,
             "width": 360,
             "height": 120,
             "content": [
@@ -1014,7 +1014,7 @@
           {
             "id": "salon-title-0",
             "x": 40,
-            "y": 460,
+            "y": 372.0,
             "width": 360,
             "height": 48,
             "content": [
@@ -1034,7 +1034,7 @@
           {
             "id": "salon-body-0",
             "x": 40,
-            "y": 516,
+            "y": 484.0,
             "width": 360,
             "height": 120,
             "content": [
@@ -1169,7 +1169,7 @@
           {
             "id": "salon-title-1",
             "x": 422,
-            "y": 460,
+            "y": 372.0,
             "width": 360,
             "height": 48,
             "content": [
@@ -1189,7 +1189,7 @@
           {
             "id": "salon-body-1",
             "x": 422,
-            "y": 516,
+            "y": 484.0,
             "width": 360,
             "height": 120,
             "content": [
@@ -1324,7 +1324,7 @@
           {
             "id": "salon-title-2",
             "x": 804,
-            "y": 460,
+            "y": 372.0,
             "width": 360,
             "height": 48,
             "content": [
@@ -1344,7 +1344,7 @@
           {
             "id": "salon-body-2",
             "x": 804,
-            "y": 516,
+            "y": 484.0,
             "width": 360,
             "height": 120,
             "content": [
@@ -2077,7 +2077,7 @@
           {
             "id": "access-inquiry",
             "x": 40,
-            "y": 788,
+            "y": 716.0,
             "width": 1120,
             "height": 88,
             "content": [
