@@ -464,6 +464,40 @@ def attendance_qr_checkin(request):
 
 
 @login_required
+def my_teacher_payslips(request):
+    from django.db.models import Prefetch
+
+    from .models import TeacherInvoice, TeacherInvoiceLesson
+    from .service_instructor_pay import _invoice_payload
+    from .service_lesson_attendance import _account_members
+
+    club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
+    if club is None:
+        return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
+    members = list(_account_members(request.user, club))
+    lines = TeacherInvoiceLesson.objects.order_by("occurrence_date", "id")
+    invoices = (
+        TeacherInvoice.objects.filter(club=club, instructor__in=members)
+        .prefetch_related(Prefetch("lessons", queryset=lines))
+        .order_by("-year", "-month", "-id")
+    )
+    grouped = {}
+    for invoice in invoices:
+        grouped.setdefault(invoice.instructor_id, []).append(_invoice_payload(invoice))
+    return JsonResponse({
+        "members": [
+            {
+                "id": member.id,
+                "full_name": member.full_name,
+                "invoices": grouped[member.id],
+            }
+            for member in members
+            if member.id in grouped
+        ]
+    })
+
+
+@login_required
 def my_lesson_schedule(request):
     from .service_lesson_attendance import _account_members
 

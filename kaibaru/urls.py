@@ -151,6 +151,7 @@ urlpatterns = [
     path('attendance_qr/', views.attendance_qr_status, name='attendance_qr_status'),
     path('attendance_qr_checkin/', views.attendance_qr_checkin, name='attendance_qr_checkin'),
     path('my_lesson_schedule/', views.my_lesson_schedule, name='my_lesson_schedule'),
+    path('my_teacher_payslips/', views.my_teacher_payslips, name='my_teacher_payslips'),
     path('save_lesson_absence/', views.save_lesson_absence, name='save_lesson_absence'),
     path('delete_lesson_absence/', views.delete_lesson_absence, name='delete_lesson_absence'),
     path('lesson_day_off/', views.lesson_day_off, name='lesson_day_off'),
