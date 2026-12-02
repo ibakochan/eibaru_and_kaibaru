@@ -4189,6 +4189,17 @@ class ParticipationViewSet(viewsets.ModelViewSet):
                 id__in=member_ids,
                 club=lesson.club,
             )
+            expected_ids = set(lesson.expected_members.values_list("id", flat=True))
+            if expected_ids:
+                try:
+                    requested = {int(value) for value in member_ids}
+                except (TypeError, ValueError):
+                    requested = set()
+                if not requested.issubset(expected_ids):
+                    return Response(
+                        {"detail": "このレッスンの出席は、毎週来る会員だけです。"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
             if not members.exists():
                 return Response(

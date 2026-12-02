@@ -626,6 +626,76 @@ def member_absence_history(request):
     return JsonResponse(absence_history(member))
 
 
+@login_required
+def lesson_upcoming_board(request, lesson_id):
+    from .service_lesson_board import can_view_lesson_board, lesson_for_board, lesson_upcoming
+
+    lesson = lesson_for_board(lesson_id)
+    if lesson is None:
+        return JsonResponse({"detail": "レッスンが見つかりません。"}, status=404)
+    if not can_view_lesson_board(request.user, lesson.club):
+        return JsonResponse({"detail": "許可なし"}, status=403)
+    return JsonResponse(lesson_upcoming(lesson))
+
+
+@login_required
+def club_reservation_months(request):
+    club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
+    if club is None:
+        return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
+    if club.owner_id != request.user.id:
+        return JsonResponse({"detail": "許可なし"}, status=403)
+    from .service_lesson_board import reservation_months
+
+    return JsonResponse(reservation_months(club))
+
+
+@login_required
+def club_reservation_month(request):
+    club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
+    if club is None:
+        return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
+    if club.owner_id != request.user.id:
+        return JsonResponse({"detail": "許可なし"}, status=403)
+    try:
+        year = int(request.GET.get("year"))
+        month = int(request.GET.get("month"))
+    except (TypeError, ValueError):
+        return JsonResponse({"detail": "月を指定してください。"}, status=400)
+    from .service_lesson_board import reservation_month
+
+    return JsonResponse(reservation_month(club, year, month))
+
+
+@login_required
+def club_absence_months(request):
+    from .service_lesson_board import absence_months, can_view_lesson_board
+
+    club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
+    if club is None:
+        return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
+    if not can_view_lesson_board(request.user, club):
+        return JsonResponse({"detail": "許可なし"}, status=403)
+    return JsonResponse(absence_months(club))
+
+
+@login_required
+def club_absence_month(request):
+    from .service_lesson_board import absence_month, can_view_lesson_board
+
+    club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
+    if club is None:
+        return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
+    if not can_view_lesson_board(request.user, club):
+        return JsonResponse({"detail": "許可なし"}, status=403)
+    try:
+        year = int(request.GET.get("year"))
+        month = int(request.GET.get("month"))
+    except (TypeError, ValueError):
+        return JsonResponse({"detail": "月を指定してください。"}, status=400)
+    return JsonResponse(absence_month(club, year, month))
+
+
 def models_user_or_owner(user):
     from django.db.models import Q
 

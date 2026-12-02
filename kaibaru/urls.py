@@ -156,4 +156,9 @@ urlpatterns = [
     path('lesson_day_off/', views.lesson_day_off, name='lesson_day_off'),
     path('lessons/<int:lesson_id>/absences/', views.lesson_absences_today, name='lesson_absences_today'),
     path('member_absence_history/', views.member_absence_history, name='member_absence_history'),
+    path('lessons/<int:lesson_id>/upcoming/', views.lesson_upcoming_board, name='lesson_upcoming_board'),
+    path('reservation_months/', views.club_reservation_months, name='club_reservation_months'),
+    path('reservation_month/', views.club_reservation_month, name='club_reservation_month'),
+    path('absence_months/', views.club_absence_months, name='club_absence_months'),
+    path('absence_month/', views.club_absence_month, name='club_absence_month'),
 ]
