@@ -101,27 +101,65 @@ def _applied_keys(instructor, year, month):
     return {(lesson_id, occurrence) for lesson_id, occurrence in rows}
 
 
+def _default_teachers_prefetched(lesson):
+    """Default instructors from a lesson that already prefetched them."""
+    links = list(lesson.lesson_instructors.all())
+    if links:
+        return [link.instructor for link in links if link.instructor_id]
+    if lesson.instructor_id and lesson.instructor:
+        return [lesson.instructor]
+    return []
+
+
 def sessions_for_instructor(club, instructor, year, month):
-    """Lazy month detail: dated sessions this instructor taught / would teach."""
+    """Dates this instructor taught in one month.
+
+    Canceled dates, substitutes, and saved slip lines are each one query.
+    """
     year = int(year)
     month = int(month)
     today = timezone.localdate()
+    start = date(year, month, 1)
+    end = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
     lessons = list(
         Lesson.objects.filter(club=club)
-        .select_related("club", "instructor")
+        .select_related("instructor")
         .prefetch_related("lesson_instructors__instructor")
     )
+    canceled = set(
+        LessonDateCancel.objects.filter(
+            lesson__club=club, date__gte=start, date__lt=end
+        ).values_list("lesson_id", "date")
+    )
+    staff_rows = (
+        LessonDateStaff.objects.filter(lesson__club=club, date__gte=start, date__lt=end)
+        .prefetch_related(
+            Prefetch(
+                "members",
+                queryset=LessonDateStaffMember.objects.select_related("instructor").order_by(
+                    "position", "id"
+                ),
+            )
+        )
+    )
+    staff_by = {(row.lesson_id, row.date): row for row in staff_rows}
     applied = _applied_keys(instructor, year, month)
     sessions = []
     for lesson in lessons:
         fee = lesson_fee_yen(lesson)
         for day in _month_dates(year, month, lesson.weekday):
-            if day > today:
+            if day > today or (lesson.id, day) in canceled:
                 continue
-            staff = instructors_for_date(lesson, day)
-            if staff is None:
-                continue
-            if not any(member.id == instructor.id for member in staff):
+            staff = staff_by.get((lesson.id, day))
+            if staff is not None:
+                people = [
+                    link.instructor
+                    for link in staff.members.all()
+                    if link.instructor_id and link.instructor.is_instructor
+                ]
+            else:
+                people = _default_teachers_prefetched(lesson)
+            if not any(person.id == instructor.id for person in people):
                 continue
             key = (lesson.id, day)
             sessions.append({
