@@ -575,6 +575,7 @@ def lesson_day_off(request):
 def lesson_absences_today(request, lesson_id):
     from .manager_permissions import has_permission
     from .models import LessonAbsence
+    from .service_lesson_attendance import models_absence_q
 
     lesson = Lesson.objects.filter(id=lesson_id).select_related("club").first()
     if lesson is None:
@@ -700,10 +701,4 @@ def models_user_or_owner(user):
     from django.db.models import Q
 
     return Q(user=user) | Q(owner=user)
-
-
-def models_absence_q(lesson):
-    from django.db.models import Q
-
-    return Q(lesson=lesson) | Q(lesson__isnull=True, member__expected_lessons=lesson)
 

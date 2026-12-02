@@ -106,6 +106,12 @@ def models_lesson_or_day(lesson):
     return Q(lesson__isnull=True) | Q(lesson=lesson)
 
 
+def models_absence_q(lesson):
+    from django.db.models import Q
+
+    return Q(lesson=lesson) | Q(lesson__isnull=True, member__expected_lessons=lesson)
+
+
 def check_in_member(lesson, member):
     today = timezone.localdate()
     if member_is_absent(member, lesson, today):
