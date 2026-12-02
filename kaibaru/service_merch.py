@@ -424,8 +424,37 @@ def reconcile_open_merch_orders(now=None):
     return completed
 
 
+def receive_cash_order(*, order_id, user):
+    """Record that the club has the cash. paid_at is the money date."""
+    with transaction.atomic():
+        order = (
+            MerchOrder.objects.select_for_update()
+            .select_related("club")
+            .filter(id=order_id, is_deleted=False)
+            .first()
+        )
+        if order is None:
+            raise MerchError("注文が見つかりません。", 404)
+        _assert_staff(order, user)
+        if (
+            order.payment_method != "cash"
+            or order.canceled
+            or order.refunded_at
+            or order.amount <= 0
+        ):
+            raise MerchError("現地払いの未受領の注文だけ受領済みにできます。")
+        if order.paid_at is None:
+            order.paid_at = timezone.now()
+            order.status = MerchOrder.Status.PAID
+            order.save(update_fields=["paid_at", "status"])
+    return _order_payload(order)
+
+
 def mark_cash_merch_paid(now=None):
-    """Mark pay-in-person merch received at the start of the next date."""
+    """Mark pay-in-person merch received at the start of the next date.
+
+    Not called from the daily task. Kept so it can be run by hand.
+    """
     now = now or timezone.now()
     if timezone.is_naive(now):
         now = timezone.make_aware(now, timezone.get_current_timezone())
@@ -547,6 +576,13 @@ def _order_payload(order):
             and not order.refunded_at
             and not order.canceled
             and bool(order.stripe_payment_intent_id)
+        ),
+        "can_receive": (
+            order.payment_method == "cash"
+            and not order.canceled
+            and not order.refunded_at
+            and order.paid_at is None
+            and order.amount > 0
         ),
         "can_void": (
             order.payment_method == "cash"

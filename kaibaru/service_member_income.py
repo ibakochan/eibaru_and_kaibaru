@@ -24,6 +24,7 @@ from .models import (
     EventReservation,
     ExpenseReceipt,
     Invoice,
+    MerchOrder,
     Reservation,
     TeacherInvoice,
     WorkerInvoice,
@@ -590,6 +591,7 @@ def _invoice_settled(invoice):
 def _reservation_ids(reservations):
     lesson_ids = []
     event_ids = []
+    merch_ids = []
     for row in reservations:
         parts = str(row.get("id") or "").split("-", 1)
         if len(parts) != 2:
@@ -601,9 +603,11 @@ def _reservation_ids(reservations):
             continue
         if kind == "event":
             event_ids.append(pk_n)
-        else:
+        elif kind == "merch":
+            merch_ids.append(pk_n)
+        elif kind != "extra":
             lesson_ids.append(pk_n)
-    return lesson_ids, event_ids
+    return lesson_ids, event_ids, merch_ids
 
 
 def _income_changed_since(calculated_at, invoices, reservations):
@@ -614,16 +618,13 @@ def _income_changed_since(calculated_at, invoices, reservations):
         issued_at = getattr(invoice, "issued_at", None)
         if issued_at and issued_at > calculated_at:
             return True
-    lesson_ids, event_ids = _reservation_ids(reservations)
-    if lesson_ids and Reservation.objects.filter(
-        pk__in=lesson_ids,
-        created_at__gt=calculated_at,
-    ).exists():
+    lesson_ids, event_ids, merch_ids = _reservation_ids(reservations)
+    newer = Q(created_at__gt=calculated_at) | Q(paid_at__gt=calculated_at)
+    if lesson_ids and Reservation.objects.filter(pk__in=lesson_ids).filter(newer).exists():
         return True
-    if event_ids and EventReservation.objects.filter(
-        pk__in=event_ids,
-        created_at__gt=calculated_at,
-    ).exists():
+    if event_ids and EventReservation.objects.filter(pk__in=event_ids).filter(newer).exists():
+        return True
+    if merch_ids and MerchOrder.objects.filter(pk__in=merch_ids).filter(newer).exists():
         return True
     return False
 

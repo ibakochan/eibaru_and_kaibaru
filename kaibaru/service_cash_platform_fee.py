@@ -28,9 +28,10 @@ SUBSCRIPTION_BILLING_REASONS = (
 
 
 def _billable_cash_reservations(model_or_qs, *, club_id=None, club_ids=None, start=None, end=None, unbilled_only=False):
-    """Confirmed cash reservations whose money was marked received.
+    """Cash the club has marked received.
 
-    Canceled and no-show rows never count. The fee month is paid_at.
+    Open rows do not count. Canceled and no-show rows do not count.
+    The fee month is paid_at, the day the club recorded the money.
     """
     base = (
         model_or_qs
@@ -112,13 +113,15 @@ def _unbilled_cash_invoices(queryset, start, end):
 
 
 def apply_cash_platform_fees_for_month(year, month):
-    """Add 1% of one month's cash invoices and paid cash reservations.
+    """Add 1% of one month's cash invoices and cash reservations.
 
     Open and paid invoices that have not been billed yet are summed with
-    cash reservations that the owner marked paid (not canceled, not
-    no-show). 1% of that total is rounded to the nearest yen. Converted
-    Stripe invoices use converted_at for the month. If Stripe already has
-    this month's fee, the rows are marked and no second item is created.
+    cash reservations and merch the club has marked received (not canceled,
+    not no-show). Open bookings are left out. 1% of that total is rounded
+    to the nearest yen. Converted Stripe invoices use converted_at for the
+    month. If Stripe already has this month's fee, the rows are marked and
+    no second item is created. Canceling a row after that mark does not
+    remove the fee.
     """
     stripe.api_key = settings.STRIPE_SECRET_KEY
     start, end = month_bounds(year, month)
@@ -465,7 +468,7 @@ def _cash_reservation_amounts_for_month(club_ids, year, month):
 
 
 def _cash_reservation_rows_for_month(club_ids, year, month):
-    """Paid cash reservations that feed the next platform 1% fee."""
+    """Received cash reservations and merch that feed the next platform 1% fee."""
     if not club_ids:
         return []
     start, end = month_bounds(year, month)
@@ -506,6 +509,18 @@ def _cash_reservation_rows_for_month(club_ids, year, month):
     )
     for reservation in salon_qs:
         rows.append(_cash_reservation_line_item(reservation, kind="salon"))
+    merch_qs = (
+        _billable_cash_reservations(
+            MerchOrder,
+            club_ids=club_ids,
+            start=start,
+            end=end,
+        )
+        .select_related("club")
+        .order_by("paid_at", "id")
+    )
+    for order in merch_qs:
+        rows.append(_cash_reservation_line_item(order, kind="merch"))
     return rows
 
 
@@ -518,6 +533,9 @@ def _cash_reservation_line_item(reservation, *, kind):
         course = getattr(reservation, "course", None)
         title = getattr(course, "name", None) or reservation.price_name or "サロン予約"
         label = "サロン"
+    elif kind == "merch":
+        title = getattr(reservation, "item_name", None) or "物販"
+        label = "物販"
     else:
         title = getattr(reservation.event, "title", None) or "イベント予約"
         label = "イベント"

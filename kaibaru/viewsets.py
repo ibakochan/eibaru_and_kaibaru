@@ -5193,7 +5193,12 @@ class ClubViewSet(viewsets.ModelViewSet):
         url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/merch/orders/(?P<order_id>\d+)",
     )
     def merch_order_action(self, request, subdomain=None, order_id=None):
-        from .service_merch import MerchError, refund_merch_order, void_cash_order
+        from .service_merch import (
+            MerchError,
+            receive_cash_order,
+            refund_merch_order,
+            void_cash_order,
+        )
 
         club, error = _staff_club(request, subdomain, "stock")
         if error:
@@ -5204,6 +5209,8 @@ class ClubViewSet(viewsets.ModelViewSet):
                 payload = refund_merch_order(order_id=order_id, user=request.user)
             elif action_name == "void":
                 payload = void_cash_order(order_id=order_id, user=request.user)
+            elif action_name == "receive":
+                payload = receive_cash_order(order_id=order_id, user=request.user)
             else:
                 return Response({"detail": "操作を指定してください。"}, status=status.HTTP_400_BAD_REQUEST)
         except MerchError as exc:

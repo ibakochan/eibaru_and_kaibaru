@@ -417,19 +417,9 @@ def reconcile_stripe_subscriptions():
     stripe.api_key = settings.STRIPE_SECRET_KEY
 
     try:
-        from .cash_reservations import (
-            mark_past_cash_lesson_and_event_reservations_paid,
-        )
-        from .service_reservation_manage import (
-            mark_stale_open_service_reservations_paid,
-        )
-
-        mark_past_cash_lesson_and_event_reservations_paid()
-        mark_stale_open_service_reservations_paid()
-        from .service_merch import mark_cash_merch_paid, reconcile_open_merch_orders
+        from .service_merch import reconcile_open_merch_orders
 
         reconcile_open_merch_orders()
-        mark_cash_merch_paid()
     except Exception:
         logger.exception("[CASH RESERVATION] Automatic received mark failed")
 

@@ -15,6 +15,7 @@ from .cash_reservations import (
     ACTION_PAID,
     ACTION_UNPAID,
     ACTIONS,
+    CLOSED_MONTH_MESSAGE,
     CashReservationError,
     action_window_start,
     cash_state,
@@ -79,6 +80,23 @@ def manage_flags(reservation, user, *, actor=None):
     if not can_manage_service_reservation(reservation, user, actor=actor):
         return flags
     if reservation.reservation_date < timezone.localdate():
+        if (
+            _live_confirmed(reservation)
+            and not _is_card_charge(reservation)
+            and not reservation.no_show
+            and not reservation.canceled
+            and is_cash_reservation(reservation)
+        ):
+            flags["can_cancel"] = True
+            today = timezone.localdate()
+            visit = reservation.reservation_date
+            worker_only = bool(actor and actor.get("role") == "worker")
+            if (
+                not worker_only
+                and reservation.paid_at is None
+                and (visit.year, visit.month) == (today.year, today.month)
+            ):
+                flags["can_mark_paid"] = True
         return flags
     if not _live_confirmed(reservation):
         return flags
@@ -251,7 +269,11 @@ def apply_service_manage_action(*, reservation_id, action, user, club):
         if actor["role"] == "worker" and action in (ACTION_PAID, ACTION_UNPAID):
             raise CashReservationError("受領の記録は店舗側で行います。", 403)
 
-        if reservation.reservation_date < timezone.localdate():
+        visit = reservation.reservation_date
+        today = timezone.localdate()
+        if action == ACTION_PAID and (visit.year, visit.month) < (today.year, today.month):
+            raise CashReservationError(CLOSED_MONTH_MESSAGE)
+        if visit < today and action not in ("cancel", ACTION_PAID):
             raise CashReservationError("予約日を過ぎた予約の状態は変えられません。")
 
         if reservation.status != ServiceReservation.Status.PAID:

@@ -174,6 +174,20 @@ def cash_date_is_past(reservation, today=None):
     return cash_reservation_date(reservation) < today
 
 
+def cash_month_is_closed(reservation, today=None):
+    """True once the visit's calendar month is over.
+
+    The owner can still mark cash received after the visit day, through
+    the end of that month. The next month is too late.
+    """
+    today = today or timezone.localdate()
+    visit = cash_reservation_date(reservation)
+    return (visit.year, visit.month) < (today.year, today.month)
+
+
+CLOSED_MONTH_MESSAGE = "前の月の予約は受領済みにできません。"
+
+
 def _authenticated(user):
     return user is not None and getattr(user, "is_authenticated", False)
 
@@ -248,8 +262,9 @@ def _live_cash_row(reservation):
 def owner_cash_flags(reservation, user, *, now=None):
     """Cash buttons for the owner, an events manager, or the lesson's instructor.
 
-    A previous date is locked. The instructor can cancel or mark a no-show
-    on a lesson they teach. Only the owner marks cash received.
+    A previous date locks received, no-show, and restore. Cancel stays open.
+    The instructor can cancel or mark a no-show on a lesson they teach.
+    Only the owner marks cash received.
     """
     flags = {
         "can_mark_paid": False,
@@ -259,7 +274,7 @@ def owner_cash_flags(reservation, user, *, now=None):
         "can_cancel": False,
     }
 
-    if not _live_cash_row(reservation) or cash_date_is_past(reservation):
+    if not _live_cash_row(reservation):
         return flags
 
     owner = _manages_cash(reservation, user)
@@ -271,6 +286,18 @@ def owner_cash_flags(reservation, user, *, now=None):
     if not owner and not instructor:
         return flags
 
+    if cash_date_is_past(reservation):
+        if not reservation.no_show:
+            flags["can_cancel"] = True
+        if (
+            owner
+            and not reservation.no_show
+            and reservation.paid_at is None
+            and not cash_month_is_closed(reservation)
+        ):
+            flags["can_mark_paid"] = True
+        return flags
+
     if reservation.no_show:
         if owner:
             flags["can_clear_no_show"] = True
@@ -279,6 +306,7 @@ def owner_cash_flags(reservation, user, *, now=None):
     if reservation.paid_at is not None:
         if owner:
             flags["can_unmark_paid"] = not reservation.platform_fee_applied
+        flags["can_cancel"] = True
         return flags
 
     flags["can_cancel"] = True
@@ -337,7 +365,12 @@ def apply_cash_action(*, kind, reservation_id, action, user):
         if reservation is None:
             raise CashReservationError("予約が見つかりません。", 404)
 
-        if cash_date_is_past(reservation):
+        if action == ACTION_PAID and cash_month_is_closed(reservation):
+            raise CashReservationError(CLOSED_MONTH_MESSAGE)
+        if (
+            cash_date_is_past(reservation)
+            and action not in (ACTION_CANCEL, ACTION_PAID)
+        ):
             raise CashReservationError(PAST_DATE_MESSAGE)
 
         owner = _manages_cash(reservation, user)
@@ -415,11 +448,6 @@ def _run_action(reservation, action):
         return
 
     if action == ACTION_CANCEL:
-        if reservation.paid_at is not None:
-            raise CashReservationError(
-                "お支払い済みの予約はキャンセルできません。"
-                "先に支払いを取り消してください。"
-            )
         if reservation.no_show:
             raise CashReservationError(
                 "欠席として記録された予約はキャンセルできません。"
