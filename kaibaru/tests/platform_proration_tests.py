@@ -75,13 +75,13 @@ class QuantityProrationSplitTests(SimpleTestCase):
     STRIPE_CUSTOM_DOMAIN_EXTRA_PRICE_ID="price_domain_extra",
 )
 class PendingProrationLineTests(SimpleTestCase):
-    def test_positive_prorations_are_split_by_price(self):
+    def test_prorations_are_split_by_price_and_netted(self):
         lines = [
             {"proration": True, "amount": 745, "price": {"id": "price_extra"}},
             {"proration": True, "amount": 40, "price": "price_member"},
             {"proration": True, "amount": 250, "price": {"id": "price_domain"}},
             {"proration": False, "amount": 2980, "price": {"id": "price_base"}},
-            {"proration": True, "amount": -100, "price": {"id": "price_member"}},
+            {"proration": True, "amount": -10, "price": "price_member"},
             {
                 "amount": 20,
                 "pricing": {"price_details": {"price": "price_member_reduced"}},
@@ -93,10 +93,32 @@ class PendingProrationLineTests(SimpleTestCase):
             {
                 "prorated_clubs_yen": 745,
                 "prorated_domains_yen": 250,
-                "prorated_members_yen": 60,
-                "prorated_yen": 1055,
+                "prorated_members_yen": 50,
+                "prorated_yen": 1045,
             },
         )
+
+    def test_unused_and_remaining_pairs_net_to_the_difference(self):
+        # 10 -> 11 clubs: Stripe writes unused time on 10 and remaining time on 11.
+        lines = [
+            {"proration": True, "amount": -8197, "price": {"id": "price_extra"}},
+            {"proration": True, "amount": 9017, "price": {"id": "price_extra"}},
+            {"proration": True, "amount": -9017, "price": {"id": "price_extra"}},
+            {"proration": True, "amount": 9017, "price": {"id": "price_extra"}},
+        ]
+        result = bucket_proration_lines(lines)
+        self.assertEqual(result["prorated_clubs_yen"], 820)
+        self.assertEqual(result["prorated_yen"], 820)
+
+    def test_a_net_credit_is_floored_at_zero(self):
+        lines = [
+            {"proration": True, "amount": -500, "price": {"id": "price_extra"}},
+            {"proration": True, "amount": 100, "price": {"id": "price_member"}},
+        ]
+        result = bucket_proration_lines(lines)
+        self.assertEqual(result["prorated_clubs_yen"], 0)
+        self.assertEqual(result["prorated_members_yen"], 100)
+        self.assertEqual(result["prorated_yen"], 100)
 
     def test_no_proration_lines_are_zero(self):
         self.assertEqual(

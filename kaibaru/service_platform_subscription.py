@@ -357,10 +357,12 @@ def _invoice_line_is_proration(line):
 
 
 def bucket_proration_lines(lines):
-    """Sum positive day-rate lines already waiting on the next invoice.
+    """Net the day-rate lines already waiting on the next invoice.
 
-    Recurring lines and credits are left out. Decreases are not credited,
-    so a negative proration is not part of the next bill.
+    Stripe writes a quantity change as a pair: a negative "Unused time on
+    N" line and a positive "Remaining time on N+1" line. Only the
+    difference is billed, so negative lines are added in. Each bucket is
+    floored at zero after netting. Recurring lines are left out.
     """
     clubs = 0
     domains = 0
@@ -384,8 +386,6 @@ def bucket_proration_lines(lines):
             amount = int(line.get("amount") or 0)
         except (TypeError, ValueError):
             continue
-        if amount <= 0:
-            continue
         price_id = _invoice_line_price_id(line)
         if price_id in club_prices:
             clubs += amount
@@ -393,6 +393,9 @@ def bucket_proration_lines(lines):
             members += amount
         elif price_id in domain_prices:
             domains += amount
+    clubs = max(clubs, 0)
+    members = max(members, 0)
+    domains = max(domains, 0)
     return {
         "prorated_clubs_yen": clubs,
         "prorated_domains_yen": domains,
@@ -1106,7 +1109,7 @@ def quantity_change_key(prefix, changes):
 
 
 def apply_quantity_changes(subscription_id, increases, decreases, *, up_key, down_key):
-    """Raise quantities onto the next invoice. Cuts are not credited.
+    """Raise quantities onto the next invoice. Cuts are applied without credit.
 
     Each call is one Stripe request with its own idempotency key, so a
     retry of the same change does not add a second proration line.
