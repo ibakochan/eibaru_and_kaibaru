@@ -2391,9 +2391,11 @@ class LessonSerializer(serializers.ModelSerializer):
             "occurs_on",
             "makeup_source",
             "expected_member_ids",
+            "inactivated_at",
         ]
         read_only_fields = [
             "id",
+            "inactivated_at",
             "reservation_menu",
             "reservation_catalog",
             "instructors",
@@ -2565,25 +2567,55 @@ class LessonSerializer(serializers.ModelSerializer):
                     "end_time": "終了時間は開始時間より後にしてください。"
                 })
 
-            overlapping_lessons = Lesson.objects.filter(
-                club=club,
-                section_id=section_id,
-                weekday=weekday,
-                start_time__lt=end_time,
-                end_time__gt=start_time,
-            )
-
-            if self.instance:
-                overlapping_lessons = overlapping_lessons.exclude(
-                    id=self.instance.id
+            # A lesson with no schedule is inactive and cannot overlap with
+            # anything. One in a schedule never overlaps another there.
+            if section_id is not None:
+                from .service_lesson_inactive import (
+                    NO_SCHEDULE_MESSAGE,
+                    OVERLAP_MESSAGE,
+                    club_schedule_section_ids,
+                    overlapping_lessons,
                 )
 
-            if overlapping_lessons.exists():
-                raise serializers.ValidationError({
-                    "start_time": (
-                        "同じ曜日・セクションに、時間が重なるレッスンが既にあります。"
-                    )
-                })
+                moving = (
+                    self.instance is not None
+                    and "section_id" in attrs
+                    and attrs["section_id"] != self.instance.section_id
+                )
+                if moving and section_id not in club_schedule_section_ids(club):
+                    raise serializers.ValidationError({
+                        "section_id": NO_SCHEDULE_MESSAGE
+                    })
+
+                if overlapping_lessons(
+                    club,
+                    section_id,
+                    weekday,
+                    start_time,
+                    end_time,
+                    self.instance.id if self.instance else None,
+                ).exists():
+                    if moving:
+                        raise serializers.ValidationError({
+                            "section_id": OVERLAP_MESSAGE
+                        })
+                    raise serializers.ValidationError({
+                        "start_time": (
+                            "同じ曜日・セクションに、時間が重なるレッスンが既にあります。"
+                        )
+                    })
+
+        if (
+            self.instance is not None
+            and "section_id" in attrs
+            and attrs["section_id"] is None
+            and self.instance.section_id is not None
+        ):
+            raise serializers.ValidationError({
+                "section_id": (
+                    "スケジュールから外すには「非稼働にする」を使ってください。"
+                )
+            })
 
         return attrs  
   
@@ -2677,6 +2709,13 @@ class LessonSerializer(serializers.ModelSerializer):
                 None
             )
             validated_data.pop("instructor_ids", None)
+
+            # Moving an inactive lesson into a schedule makes it active.
+            if (
+                instance.section_id is None
+                and validated_data.get("section_id") is not None
+            ):
+                validated_data["inactivated_at"] = None
 
             instance = super().update(
                 instance,

@@ -248,6 +248,7 @@ class LessonReservationEligibilityTests(TestCase):
         )
         self.lesson = Lesson.objects.create(
             club=self.club,
+            section_id=1,
             title="Kids class",
             weekday=1,
             start_time=time(10, 0),

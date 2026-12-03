@@ -80,7 +80,7 @@ def lesson_is_open_for_checkin(lesson, now):
 def open_checkin_lessons(club, now=None):
     now = timezone.localtime(now or timezone.now())
     lessons = (
-        Lesson.objects.filter(club=club)
+        Lesson.objects.filter(club=club, section_id__isnull=False)
         .prefetch_related("expected_members")
         .order_by("start_time", "id")
     )
@@ -188,7 +188,9 @@ def times_overlap(start_a, end_a, start_b, end_b) -> bool:
 
 
 def _slot_taken(club, day, start, end, ignore_lesson_id=None):
-    lessons = Lesson.objects.filter(club=club).exclude(id=ignore_lesson_id)
+    lessons = Lesson.objects.filter(
+        club=club, section_id__isnull=False
+    ).exclude(id=ignore_lesson_id)
     for lesson in lessons:
         if lesson.occurs_on:
             if lesson.occurs_on != day:
@@ -251,7 +253,7 @@ def create_makeup_lesson(source, day, start, end):
 
 
 def cancel_club_day(club, day, note=""):
-    lessons = Lesson.objects.filter(club=club)
+    lessons = Lesson.objects.filter(club=club, section_id__isnull=False)
     count = 0
     for lesson in lessons:
         if lesson.occurs_on and lesson.occurs_on != day:

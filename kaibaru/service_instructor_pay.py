@@ -40,6 +40,7 @@ def _club_taught_sessions(club, year, month):
 
     from .models import Lesson, LessonDateCancel, LessonDateStaff
     from .service_instructor_sessions import _month_dates, lesson_fee_yen
+    from .service_lesson_inactive import lesson_held_on
 
     today = timezone.localdate()
     start = date_cls(year, month, 1)
@@ -72,7 +73,11 @@ def _club_taught_sessions(club, year, month):
     for lesson in lessons:
         fee = lesson_fee_yen(lesson)
         for day in _month_dates(year, month, lesson.weekday):
-            if day > today or (lesson.id, day) in canceled:
+            if (
+                day > today
+                or (lesson.id, day) in canceled
+                or not lesson_held_on(lesson, day)
+            ):
                 continue
             staff = staff_by.get((lesson.id, day))
             if staff is not None:

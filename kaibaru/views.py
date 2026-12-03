@@ -508,7 +508,9 @@ def my_lesson_schedule(request):
     members = []
     for member in _account_members(request.user, club).prefetch_related("expected_lessons", "lesson_absences"):
         lessons = []
-        for lesson in member.expected_lessons.all().order_by("weekday", "start_time"):
+        for lesson in member.expected_lessons.filter(
+            section_id__isnull=False
+        ).order_by("weekday", "start_time"):
             lessons.append({
                 "id": lesson.id,
                 "title": lesson.title,

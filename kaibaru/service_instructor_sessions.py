@@ -47,7 +47,13 @@ def is_lesson_canceled(lesson, day: date) -> bool:
 
 
 def assert_lesson_date_open(lesson, day: date):
-    """Raise ValueError when this occurrence was marked 休講."""
+    """Raise ValueError when a booking cannot be made for this date.
+
+    A lesson with no schedule is inactive and takes no new reservations. A
+    date marked 休講 does not either.
+    """
+    if getattr(lesson, "section_id", None) is None:
+        raise ValueError("このレッスンは現在予約を受け付けていません。")
     occurs_on = getattr(lesson, "occurs_on", None)
     if occurs_on is not None and occurs_on != day:
         raise ValueError("このレッスンはその日にはありません。")
@@ -116,6 +122,8 @@ def sessions_for_instructor(club, instructor, year, month):
 
     Canceled dates, substitutes, and saved slip lines are each one query.
     """
+    from .service_lesson_inactive import lesson_held_on
+
     year = int(year)
     month = int(month)
     today = timezone.localdate()
@@ -148,7 +156,11 @@ def sessions_for_instructor(club, instructor, year, month):
     for lesson in lessons:
         fee = lesson_fee_yen(lesson)
         for day in _month_dates(year, month, lesson.weekday):
-            if day > today or (lesson.id, day) in canceled:
+            if (
+                day > today
+                or (lesson.id, day) in canceled
+                or not lesson_held_on(lesson, day)
+            ):
                 continue
             staff = staff_by.get((lesson.id, day))
             if staff is not None:

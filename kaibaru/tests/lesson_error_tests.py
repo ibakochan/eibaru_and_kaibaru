@@ -180,4 +180,4 @@ class LessonCreateErrorTests(TestCase):
         self.client.force_authenticate(stranger)
         response = self.client.post(self.URL, self.payload(), format="multipart")
         self.assertEqual(response.status_code, 400, response.content)
-        self.assertIn("権限", response.json()["detail"][0])
+        self.assertIn("権限", response.json()["detail"])

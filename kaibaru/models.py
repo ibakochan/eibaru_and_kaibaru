@@ -1447,6 +1447,16 @@ class Lesson(models.Model):
 
     creation_date = models.DateTimeField(auto_now_add=True)
 
+    # A lesson with no schedule (section_id empty) is inactive: it is not shown
+    # in any schedule and takes no new reservations, but its reservations,
+    # attendance and pay history stay. This is when it was last made inactive;
+    # instructor pay counts the days before it.
+    inactivated_at = models.DateTimeField(null=True, blank=True)
+
+    @property
+    def is_active(self):
+        return self.section_id is not None
+
     def __str__(self):
         return f"{self.club.subdomain} - {self.get_weekday_display()} {self.start_time.strftime('%H:%M')}"
 

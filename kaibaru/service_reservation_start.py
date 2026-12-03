@@ -657,6 +657,9 @@ def _same_slot(reservations):
 
 
 def _unusable_reason(reservations, lesson, club):
+    if lesson.section_id is None:
+        return "このレッスンは現在予約を受け付けていません。"
+
     if reservations[0].reservation_date < timezone.localdate():
         return (
             "この予約日はすでに過ぎています。"

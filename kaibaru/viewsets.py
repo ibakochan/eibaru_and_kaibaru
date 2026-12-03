@@ -4003,10 +4003,55 @@ class LessonViewSet(viewsets.ModelViewSet):
         except ValueError as exc:
             raise serializers.ValidationError({"expected_member_ids": str(exc)})
 
+    def destroy(self, request, *args, **kwargs):
+        """Deleting a lesson takes it out of its schedule instead.
+
+        The lesson keeps its reservations, attendance and pay history; it is
+        shown in no schedule and takes no new reservations until it is put
+        into a schedule again.
+        """
+        lesson = self.get_object()
+        self.perform_destroy(lesson)
+        lesson.refresh_from_db()
+        return Response(self.get_serializer(lesson).data)
+
     def perform_destroy(self, instance):
+        from .service_lesson_inactive import inactivate_lesson
+
         if not has_permission(self.request.user, instance.club, "lessons"):
             raise serializers.ValidationError({"detail": LESSON_PERMISSION_MESSAGE})
-        instance.delete()
+        inactivate_lesson(instance)
+
+    @action(detail=True, methods=["get"], url_path="inactivation_check")
+    def inactivation_check(self, request, pk=None):
+        """Open and paid reservations from today on, before the owner
+        takes the lesson out of its schedule."""
+        from .service_lesson_inactive import future_reservation_counts
+
+        lesson = self.get_object()
+        if not has_permission(request.user, lesson.club, "lessons"):
+            return Response({"detail": LESSON_PERMISSION_MESSAGE}, status=403)
+        return Response(future_reservation_counts(lesson))
+
+    @action(detail=True, methods=["post"], url_path="reactivate")
+    def reactivate(self, request, pk=None):
+        """Put an inactive lesson into a schedule it does not overlap in."""
+        from .service_lesson_inactive import reactivate_lesson
+
+        lesson = self.get_object()
+        if not has_permission(request.user, lesson.club, "lessons"):
+            return Response({"detail": LESSON_PERMISSION_MESSAGE}, status=403)
+        if lesson.section_id is not None:
+            return Response(
+                {"detail": "このレッスンはすでにスケジュールに入っています。"},
+                status=400,
+            )
+        try:
+            reactivate_lesson(lesson, request.data.get("section_id"))
+        except ValueError as exc:
+            return Response({"section_id": str(exc)}, status=400)
+        lesson.refresh_from_db()
+        return Response(self.get_serializer(lesson).data)
 
     @action(
         detail=True,
@@ -6989,13 +7034,33 @@ class ClubViewSet(viewsets.ModelViewSet):
                 Event.objects.filter(club=club, live_section_id=old_id).update(
                     live_section_id=new_id
                 )
-            if new_schedule_ids:
-                lesson_query = Q(section_id__isnull=True)
-                if old_schedule_ids:
-                    lesson_query |= Q(section_id__in=old_schedule_ids)
-                Lesson.objects.filter(club=club).filter(lesson_query).update(
-                    section_id=new_schedule_ids[0]
+            if new_schedule_ids and old_schedule_ids:
+                from .service_lesson_inactive import (
+                    inactivate_lesson,
+                    overlapping_lessons,
                 )
+
+                # Lessons from every old schedule go into the first new one.
+                # Inactive lessons (no schedule) stay inactive. A lesson whose
+                # time is already taken there becomes inactive instead, so
+                # one schedule never holds two overlapping lessons.
+                target = new_schedule_ids[0]
+                for lesson in Lesson.objects.filter(
+                    club=club, section_id__in=old_schedule_ids
+                ).order_by("id"):
+                    if lesson.section_id == target:
+                        continue
+                    if overlapping_lessons(
+                        club,
+                        target,
+                        lesson.weekday,
+                        lesson.start_time,
+                        lesson.end_time,
+                    ).exists():
+                        inactivate_lesson(lesson)
+                        continue
+                    lesson.section_id = target
+                    lesson.save(update_fields=["section_id"])
 
         club = self.get_queryset().get(pk=club.pk)
         serializer = self.get_serializer(club, context={"request": request})
@@ -7684,6 +7749,14 @@ class ClubViewSet(viewsets.ModelViewSet):
 
             if removed_section.get("type") == "video":
                 _delete_club_video(club)
+
+            if removed_section.get("type") == "schedule":
+                # Its lessons keep their reservations and history; with no
+                # schedule they are inactive until put into another one.
+                Lesson.objects.filter(
+                    club=club,
+                    section_id=removed_section["id"],
+                ).update(section_id=None, inactivated_at=timezone.now())
 
             if removed_section.get("type") == "past":
                 if Event.objects.filter(
