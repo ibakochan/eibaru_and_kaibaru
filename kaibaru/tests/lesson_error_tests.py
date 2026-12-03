@@ -1,5 +1,6 @@
 """The lesson API says which piece is missing instead of a bare "club" error."""
 from django.db.models.signals import post_save
+from django.http import QueryDict
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework import serializers
@@ -8,10 +9,33 @@ from rest_framework.test import APIClient
 from accounts.models import CustomUser
 from kaibaru.models import Club
 from kaibaru.serializers import (
+    BlankableIdListField,
     validate_allowed_gender_value,
     validate_reservation_cap_attrs,
 )
 from kaibaru.signals import club_created_signal
+
+
+class InstructorIdsFieldTests(SimpleTestCase):
+    def read(self, values):
+        field = BlankableIdListField(required=False)
+        field.field_name = "instructor_ids"
+        form = QueryDict(mutable=True)
+        form.setlist("instructor_ids", values)
+        return field.run_validation(field.get_value(form))
+
+    def test_empty_value_means_no_teacher(self):
+        self.assertEqual(self.read([""]), [])
+
+    def test_ticked_teachers_come_through(self):
+        self.assertEqual(self.read(["3", "5"]), [3, 5])
+
+    def test_blank_entries_are_dropped(self):
+        self.assertEqual(self.read(["", "4"]), [4])
+
+    def test_text_that_is_not_a_number_is_still_rejected(self):
+        with self.assertRaises(serializers.ValidationError):
+            self.read(["abc"])
 
 
 class GenderRestrictionValidatorTests(SimpleTestCase):
@@ -110,6 +134,14 @@ class LessonCreateErrorTests(TestCase):
     def test_valid_lesson_is_still_created(self):
         response = self.client.post(self.URL, self.payload(), format="multipart")
         self.assertEqual(response.status_code, 201, response.content)
+
+    def test_no_teacher_selected_is_allowed(self):
+        # The form sends an empty instructor_ids when nobody is ticked.
+        response = self.client.post(
+            self.URL, self.payload(instructor_ids=""), format="multipart"
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertNotIn("instructor_ids", response.json())
 
     def test_no_gender_selected_creates_an_unrestricted_lesson(self):
         response = self.client.post(

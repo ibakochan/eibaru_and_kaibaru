@@ -74,6 +74,28 @@ class BlankableIntegerField(serializers.IntegerField):
         return super().to_internal_value(data)
 
 
+class BlankableIdListField(serializers.ListField):
+    """A list of whole numbers where blank entries are ignored.
+
+    A form that sends an empty value (`instructor_ids=`) means "nobody", which
+    must not fail as an invalid integer at position 0.
+    """
+
+    child = serializers.IntegerField()
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            data = data.split(",")
+        if isinstance(data, (list, tuple)):
+            data = [
+                item
+                for item in data
+                if item not in (None, "", "null")
+                and not (isinstance(item, str) and not item.strip())
+            ]
+        return super().to_internal_value(data)
+
+
 def validate_age_range_attrs(attrs, instance=None):
     age_min = (
         attrs["age_min"]
@@ -2270,8 +2292,7 @@ class LessonSerializer(serializers.ModelSerializer):
     instructor = serializers.SerializerMethodField()
     instructors = serializers.SerializerMethodField()
     instructor_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
-    instructor_ids = serializers.ListField(
-        child=serializers.IntegerField(),
+    instructor_ids = BlankableIdListField(
         write_only=True,
         required=False,
     )
