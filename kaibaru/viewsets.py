@@ -5219,6 +5219,28 @@ class ClubViewSet(viewsets.ModelViewSet):
 
     @action(
         detail=False,
+        methods=["get"],
+        url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/saved-card",
+    )
+    def saved_card(self, request, subdomain=None):
+        """The logged-in user's default card here, for the "pay now" label."""
+        from .stripe_service import default_saved_card
+
+        club = Club.objects.filter(is_deleted=False, subdomain=subdomain).first()
+        if club is None:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        card = default_saved_card(request.user, club)
+        return Response({
+            "card": (
+                {"brand": card["brand"], "last4": card["last4"]}
+                if card
+                else None
+            )
+        })
+
+    @action(
+        detail=False,
         methods=["post"],
         url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/merch/buy",
     )

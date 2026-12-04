@@ -112,7 +112,8 @@ class VisitorReservationService:
                 if instant:
                     try:
                         begin_result = ReservationStartService.begin(
-                            existing.start_token
+                            existing.start_token,
+                            charge_user=user,
                         )
                     except ReservationStartError as exc:
                         raise ValueError(exc.message) from exc
@@ -148,7 +149,11 @@ class VisitorReservationService:
             ):
                 raise ValueError("このレッスンはすでに予約済みです。")
             try:
-                begin_result = ReservationStartService.begin(token, force_new=True)
+                begin_result = ReservationStartService.begin(
+                    token,
+                    force_new=True,
+                    charge_user=user,
+                )
             except ReservationStartError as exc:
                 raise ValueError(exc.message) from exc
             return create_result_from_begin(
@@ -159,7 +164,10 @@ class VisitorReservationService:
 
         if instant or resume_checkout:
             try:
-                begin_result = ReservationStartService.begin(token)
+                begin_result = ReservationStartService.begin(
+                    token,
+                    charge_user=user,
+                )
             except ReservationStartError as exc:
                 raise ValueError(exc.message) from exc
             return create_result_from_begin(

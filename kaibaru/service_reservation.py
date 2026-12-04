@@ -11,11 +11,11 @@ from .tasks_emails import send_visitor_reservation_confirmation_email
 from .models import (
     Lesson,
     Reservation,
-    Subscription,
     TicketGrant,
     TicketUsage,
 )
 from .stripe_service import (
+    charge_default_card,
     get_or_create_stripe_customer,
     saved_card_checkout_options,
 )
@@ -983,151 +983,59 @@ class MemberReservationService:
             )
 
         # --------------------------------------------------
-        # Only use the saved Stripe payment method when
-        # the member's account owner has an active Stripe
-        # subscription for this club.
-        #
-        # A stale StripeCustomer from a previous Stripe
-        # subscription must not be enough by itself.
-        # The member themselves does not need a plan item.
+        # Pay with the owner's default card when they have one.
+        # A declined card or one that needs extra
+        # authentication falls through to Checkout below.
         # --------------------------------------------------
 
-        stripe_subscription = (
-            Subscription.objects
-            .filter(
-                owner=member.owner,
-                club=club,
-                billing_method="stripe",
-                status="active",
+        if stripe_customer:
+            charge_amount = persisted_charge_amount(reservation)
+            payment_intent = charge_default_card(
+                member.owner,
+                club,
+                amount=charge_amount,
+                currency=reservation.currency,
+                metadata={
+                    "reservation_id": str(reservation.id),
+                    "club_id": str(club.id),
+                    "lesson_id": str(locked_lesson.id),
+                    "member_id": str(member.id),
+                    "reservation_type": "member",
+                },
+                idempotency_key=_member_stripe_key(reservation),
             )
-            .first()
-        )
 
-        if (
-            stripe_customer
-            and stripe_subscription
-        ):
-
-            try:
-
-                stripe_customer_obj = (
-                    stripe.Customer.retrieve(
-                        stripe_customer
-                        .stripe_customer_id,
-                        expand=[
-                            "invoice_settings.default_payment_method"
-                        ],
-                        stripe_account=(
-                            club.stripe_account_id
-                        ),
-                    )
+            if payment_intent is not None:
+                reservation.status = Reservation.Status.PAID
+                reservation.paid_at = timezone.now()
+                reservation.stripe_payment_intent_id = (
+                    payment_intent.id
+                )
+                reservation.is_deleted = False
+                reservation.save(
+                    update_fields=[
+                        "status",
+                        "paid_at",
+                        "stripe_payment_intent_id",
+                        "is_deleted",
+                    ]
                 )
 
-                default_payment_method = (
-                    stripe_customer_obj
-                    .get("invoice_settings", {})
-                    .get("default_payment_method")
+                from .service_member_income import persist_reservation_net
+
+                persist_reservation_net(reservation)
+
+                send_visitor_reservation_confirmation_email.delay(
+                    reservation.id
                 )
 
-                if default_payment_method:
-
-                    payment_method_id = (
-                        default_payment_method["id"]
-                        if isinstance(
-                            default_payment_method,
-                            dict,
-                        )
-                        else default_payment_method
-                    )
-
-                    charge_amount = persisted_charge_amount(reservation)
-                    payment_intent = (
-                        stripe.PaymentIntent.create(
-                            amount=charge_amount,
-                            currency=reservation.currency,
-                            **platform_fee_kwargs(charge_amount),
-                            customer=(
-                                stripe_customer
-                                .stripe_customer_id
-                            ),
-                            payment_method=(
-                                payment_method_id
-                            ),
-                            off_session=True,
-                            confirm=True,
-                            metadata={
-                                "reservation_id":
-                                    str(reservation.id),
-                                "club_id":
-                                    str(club.id),
-                                "lesson_id":
-                                    str(locked_lesson.id),
-                                "member_id":
-                                    str(member.id),
-                                "reservation_type":
-                                    "member",
-                            },
-                            stripe_account=(
-                                club.stripe_account_id
-                            ),
-                            idempotency_key=(
-                                _member_stripe_key(reservation)
-                            ),
-                        )
-                    )
-
-                    if (
-                        payment_intent.status
-                        == "succeeded"
-                    ):
-
-                        reservation.status = (
-                            Reservation.Status.PAID
-                        )
-
-                        reservation.paid_at = (
-                            timezone.now()
-                        )
-
-                        reservation.stripe_payment_intent_id = (
-                            payment_intent.id
-                        )
-
-                        reservation.is_deleted = False
-
-                        reservation.save(
-                            update_fields=[
-                                "status",
-                                "paid_at",
-                                "stripe_payment_intent_id",
-                                "is_deleted",
-                            ]
-                        )
-
-                        from .service_member_income import persist_reservation_net
-
-                        persist_reservation_net(reservation)
-
-                        send_visitor_reservation_confirmation_email.delay(
-                            reservation.id
-                        )
-
-                        return {
-                            "reservation_id":
-                                reservation.id,
-                            "success": True,
-                            "paid": True,
-                            "requires_checkout":
-                                False,
-                            "payment_intent_id":
-                                payment_intent.id,
-                        }
-
-            except (
-                stripe.error.CardError,
-                stripe.error.InvalidRequestError,
-            ):
-                pass
+                return {
+                    "reservation_id": reservation.id,
+                    "success": True,
+                    "paid": True,
+                    "requires_checkout": False,
+                    "payment_intent_id": payment_intent.id,
+                }
 
         # --------------------------------------------------
         # Stripe Checkout fallback

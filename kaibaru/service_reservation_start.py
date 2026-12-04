@@ -24,6 +24,7 @@ from .rules_reservations import (
     resolve_max_days_ahead,
 )
 from .stripe_service import (
+    charge_default_card,
     get_or_create_stripe_customer,
     saved_card_checkout_options,
 )
@@ -106,7 +107,13 @@ class ReservationStartService:
         return {"mode": "ready", **page}
 
     @staticmethod
-    def begin(token, force_new=False):
+    def begin(token, force_new=False, charge_user=None):
+        """Open the payment step.
+
+        charge_user is the logged-in booker making the request. With a
+        default card on file they are charged here and no Checkout opens.
+        Links opened from an email never pass it.
+        """
         prepared = _prepare(token, force_new=force_new)
 
         if prepared["action"] == "done":
@@ -127,6 +134,11 @@ class ReservationStartService:
                 return _public_result(prepared)
 
         try:
+            if (
+                charge_user is not None
+                and _charge_start_with_saved_card(prepared, charge_user)
+            ):
+                return {"mode": "done"}
             checkout_url = _open_new_checkout(prepared)
         except ReservationStartError:
             raise
@@ -434,6 +446,61 @@ def _public_result(prepared):
         for key, value in prepared.items()
         if key != "action"
     } | {"mode": "done"}
+
+
+def _charge_start_with_saved_card(prepared, user):
+    """Pay the open reservations with the booker's default card.
+
+    Returns True once they are paid, False to open Checkout instead.
+    """
+    club = prepared["club"]
+    lesson = prepared["lesson"]
+    reservations = list(
+        Reservation.objects
+        .filter(id__in=prepared["reservation_ids"])
+        .order_by("id")
+    )
+    if not reservations or any(
+        reservation.user_id != user.id for reservation in reservations
+    ):
+        return False
+
+    total = sum(
+        persisted_charge_amount(reservation)
+        for reservation in reservations
+    )
+    if total <= 0:
+        return False
+
+    payment_intent = charge_default_card(
+        user,
+        club,
+        amount=total,
+        currency=reservations[0].currency or "jpy",
+        metadata={
+            "reservation_ids": ",".join(
+                str(reservation.id) for reservation in reservations
+            ),
+            "reservation_id": str(reservations[0].id),
+            "club_id": str(club.id),
+            "lesson_id": str(lesson.id),
+            "reservation_type": reservations[0].reservation_type,
+        },
+        idempotency_key=(
+            f"reservation_start_{prepared['token']}_"
+            f"{int(prepared['started_at'].timestamp())}_card"
+        )[:255],
+    )
+    if payment_intent is None:
+        return False
+
+    complete_paid_checkout(
+        reservation_ids=[reservation.id for reservation in reservations],
+        session_id=None,
+        payment_intent_id=payment_intent.id,
+        account_id=club.stripe_account_id,
+    )
+    return True
 
 
 def _open_new_checkout(prepared):

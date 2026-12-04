@@ -34,7 +34,6 @@ from .models import (
     Event,
     EventPrice,
     EventReservation,
-    Subscription,
     TeamBattle,
     TeamTournament,
     Test,
@@ -49,6 +48,7 @@ from .reservation_checkout_recovery import (
     soft_delete_reservation,
 )
 from .stripe_service import (
+    charge_default_card,
     get_or_create_stripe_customer,
     saved_card_checkout_options,
 )
@@ -756,6 +756,7 @@ class EventReservationService:
                     return _finish_event_visitor_instant(
                         existing.start_token,
                         existing.id,
+                        charge_user=user,
                     )
                 _queue_start_email(existing.start_token)
                 return _email_sent_result(existing)
@@ -778,9 +779,14 @@ class EventReservationService:
                 token,
                 reservation.id,
                 force_new=True,
+                charge_user=user,
             )
         if instant or resume_checkout:
-            return _finish_event_visitor_instant(token, reservation.id)
+            return _finish_event_visitor_instant(
+                token,
+                reservation.id,
+                charge_user=user,
+            )
         return _email_sent_result(reservation)
 
 
@@ -832,11 +838,20 @@ def _revise_event_checkout(
     return False
 
 
-def _finish_event_visitor_instant(start_token, reservation_id, force_new=False):
+def _finish_event_visitor_instant(
+    start_token,
+    reservation_id,
+    force_new=False,
+    charge_user=None,
+):
     from .visitor_booking import create_result_from_begin
 
     try:
-        begin_result = EventStartService.begin(start_token, force_new=force_new)
+        begin_result = EventStartService.begin(
+            start_token,
+            force_new=force_new,
+            charge_user=charge_user,
+        )
     except EventStartError as exc:
         raise ValueError(exc.message) from exc
     return create_result_from_begin(
@@ -1033,69 +1048,35 @@ def _charge_member_off_session(
     event,
     idempotency_key,
 ):
+    """Pay with the owner's default card, or None to open Checkout."""
     if not member.owner_id:
         return None
 
-    stripe_customer = get_or_create_stripe_customer(member.owner, club)
-    stripe_subscription = (
-        Subscription.objects
-        .filter(
-            owner=member.owner,
-            club=club,
-            billing_method="stripe",
-            status="active",
-        )
-        .first()
+    get_or_create_stripe_customer(member.owner, club)
+
+    charge_amount = persisted_charge_amount(reservation)
+    payment_intent = charge_default_card(
+        member.owner,
+        club,
+        amount=charge_amount,
+        currency=reservation.currency,
+        metadata={
+            "event_reservation_id": str(reservation.id),
+            "club_id": str(club.id),
+            "event_id": str(event.id),
+            "member_id": str(member.id),
+            "reservation_type": "member",
+            "kind": "event",
+        },
+        idempotency_key=idempotency_key,
     )
-
-    if not stripe_subscription:
+    if payment_intent is None:
         return None
 
-    try:
-        stripe_customer_obj = stripe.Customer.retrieve(
-            stripe_customer.stripe_customer_id,
-            expand=["invoice_settings.default_payment_method"],
-            stripe_account=club.stripe_account_id,
-        )
-        default_payment_method = (
-            stripe_customer_obj
-            .get("invoice_settings", {})
-            .get("default_payment_method")
-        )
-        if not default_payment_method:
-            return None
+    return _mark_paid_by_saved_card(reservation, payment_intent)
 
-        payment_method_id = (
-            default_payment_method["id"]
-            if isinstance(default_payment_method, dict)
-            else default_payment_method
-        )
-        charge_amount = persisted_charge_amount(reservation)
-        payment_intent = stripe.PaymentIntent.create(
-            amount=charge_amount,
-            currency=reservation.currency,
-            **platform_fee_kwargs(charge_amount),
-            customer=stripe_customer.stripe_customer_id,
-            payment_method=payment_method_id,
-            off_session=True,
-            confirm=True,
-            metadata={
-                "event_reservation_id": str(reservation.id),
-                "club_id": str(club.id),
-                "event_id": str(event.id),
-                "member_id": str(member.id),
-                "reservation_type": "member",
-                "kind": "event",
-            },
-            stripe_account=club.stripe_account_id,
-            idempotency_key=idempotency_key,
-        )
-    except (stripe.error.CardError, stripe.error.InvalidRequestError):
-        return None
 
-    if payment_intent.status != "succeeded":
-        return None
-
+def _mark_paid_by_saved_card(reservation, payment_intent):
     reservation.status = EventReservation.Status.PAID
     reservation.paid_at = timezone.now()
     reservation.stripe_payment_intent_id = payment_intent.id
@@ -1331,7 +1312,13 @@ class EventStartService:
         return {"mode": "ready", **page}
 
     @staticmethod
-    def begin(token, force_new=False):
+    def begin(token, force_new=False, charge_user=None):
+        """Open the payment step.
+
+        charge_user is the logged-in booker making the request. With a
+        default card on file they are charged here and no Checkout opens.
+        Links opened from an email never pass it.
+        """
         prepared = _prepare_start(token, force_new=force_new)
 
         if prepared["action"] == "done":
@@ -1349,6 +1336,11 @@ class EventStartService:
                 return _public_start_result(prepared)
 
         try:
+            if (
+                charge_user is not None
+                and _charge_start_with_saved_card(prepared, charge_user)
+            ):
+                return {"mode": "done"}
             checkout_url = _open_event_checkout(prepared)
         except EventStartError:
             raise
@@ -1567,6 +1559,37 @@ def _prepare_start(token, force_new=False):
             "token": token,
             **page,
         }
+
+
+def _charge_start_with_saved_card(prepared, user):
+    reservation = EventReservation.objects.get(id=prepared["reservation_id"])
+    if reservation.user_id != user.id:
+        return False
+
+    club = prepared["club"]
+    event = prepared["event"]
+    payment_intent = charge_default_card(
+        user,
+        club,
+        amount=persisted_charge_amount(reservation),
+        currency=reservation.currency or "jpy",
+        metadata={
+            "event_reservation_id": str(reservation.id),
+            "club_id": str(club.id),
+            "event_id": str(event.id),
+            "reservation_type": reservation.reservation_type,
+            "kind": "event",
+        },
+        idempotency_key=(
+            f"event_start_{prepared['token']}_"
+            f"{int(prepared['started_at'].timestamp())}_card"
+        ),
+    )
+    if payment_intent is None:
+        return False
+
+    _mark_paid_by_saved_card(reservation, payment_intent)
+    return True
 
 
 def _open_event_checkout(prepared):

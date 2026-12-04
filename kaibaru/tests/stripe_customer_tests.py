@@ -6,12 +6,15 @@ from unittest import mock
 import stripe
 from django.db.models.signals import post_save
 from django.test import TestCase
+from rest_framework.test import APIClient
 from django.utils import timezone
 
 from accounts.models import CustomUser
 from kaibaru.models import Club, StripeCustomer
 from kaibaru.signals import club_created_signal
 from kaibaru.stripe_service import (
+    charge_default_card,
+    default_saved_card,
     get_or_create_stripe_customer,
     save_default_card_from_checkout,
     saved_card_checkout_options,
@@ -380,3 +383,196 @@ class SaveDefaultCardTests(TestCase):
 
         self.assertIsNone(result)
         self.modify.assert_not_called()
+
+
+class SavedCardTests(TestCase):
+    def setUp(self):
+        post_save.disconnect(club_created_signal, sender=Club)
+        self.addCleanup(lambda: post_save.connect(club_created_signal, sender=Club))
+        self.owner = CustomUser.objects.create_user(
+            username="cardowner", email="cardowner@example.com", password="pass123"
+        )
+        self.buyer = CustomUser.objects.create_user(
+            username="cardbuyer", email="cardbuyer@example.com", password="pass123"
+        )
+        self.club = Club.objects.create(
+            subdomain="cardclub",
+            owner=self.owner,
+            expiration_date=timezone.now(),
+            page_content=json.dumps({"sections": {}}),
+            stripe_account_id=ACCOUNT,
+        )
+
+    def link_customer(self):
+        StripeCustomer.objects.create(
+            user=self.buyer, club=self.club, stripe_customer_id="cus_buyer"
+        )
+
+    def customer_with_default(self, payment_method):
+        return stripe_object(
+            id="cus_buyer",
+            invoice_settings=stripe_object(default_payment_method=payment_method),
+        )
+
+    def visa(self):
+        return stripe_object(
+            id="pm_visa",
+            type="card",
+            card=stripe_object(brand="visa", last4="4242"),
+        )
+
+    def patch(self, target, **kwargs):
+        patcher = mock.patch(f"kaibaru.stripe_service.stripe.{target}", **kwargs)
+        started = patcher.start()
+        self.addCleanup(patcher.stop)
+        return started
+
+    def test_the_default_card_is_read_from_the_customer(self):
+        self.link_customer()
+        retrieve = self.patch("Customer.retrieve")
+        retrieve.return_value = self.customer_with_default(self.visa())
+
+        card = default_saved_card(self.buyer, self.club)
+
+        self.assertEqual(
+            card,
+            {
+                "customer_id": "cus_buyer",
+                "payment_method_id": "pm_visa",
+                "brand": "visa",
+                "last4": "4242",
+            },
+        )
+        self.assertEqual(retrieve.call_args.kwargs["stripe_account"], ACCOUNT)
+
+    def test_a_default_given_as_an_id_is_fetched(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(
+            "pm_visa"
+        )
+        retrieve_method = self.patch("PaymentMethod.retrieve")
+        retrieve_method.return_value = self.visa()
+
+        card = default_saved_card(self.buyer, self.club)
+
+        self.assertEqual(card["last4"], "4242")
+        retrieve_method.assert_called_once()
+
+    def test_no_default_means_no_card(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(None)
+
+        self.assertIsNone(default_saved_card(self.buyer, self.club))
+
+    def test_no_customer_row_means_no_card_and_no_stripe_call(self):
+        retrieve = self.patch("Customer.retrieve")
+
+        self.assertIsNone(default_saved_card(self.buyer, self.club))
+        retrieve.assert_not_called()
+
+    def test_a_guest_has_no_card(self):
+        from django.contrib.auth.models import AnonymousUser
+
+        self.assertIsNone(default_saved_card(AnonymousUser(), self.club))
+        self.assertIsNone(default_saved_card(None, self.club))
+
+    def test_a_failed_lookup_means_no_card(self):
+        self.link_customer()
+        self.patch(
+            "Customer.retrieve",
+            side_effect=stripe.error.APIConnectionError("down"),
+        )
+
+        self.assertIsNone(default_saved_card(self.buyer, self.club))
+
+    def charge(self, **overrides):
+        kwargs = dict(
+            amount=3000,
+            metadata={"kind": "test"},
+            idempotency_key="key_1",
+        )
+        kwargs.update(overrides)
+        return charge_default_card(self.buyer, self.club, **kwargs)
+
+    def test_the_default_card_is_charged_off_session(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(
+            self.visa()
+        )
+        create = self.patch("PaymentIntent.create")
+        create.return_value = stripe_object(id="pi_1", status="succeeded")
+
+        intent = self.charge()
+
+        self.assertEqual(intent.id, "pi_1")
+        kwargs = create.call_args.kwargs
+        self.assertEqual(kwargs["customer"], "cus_buyer")
+        self.assertEqual(kwargs["payment_method"], "pm_visa")
+        self.assertTrue(kwargs["off_session"])
+        self.assertTrue(kwargs["confirm"])
+        self.assertEqual(kwargs["amount"], 3000)
+        self.assertEqual(kwargs["stripe_account"], ACCOUNT)
+        self.assertEqual(kwargs["idempotency_key"], "key_1")
+
+    def test_a_declined_card_returns_none_for_checkout(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(
+            self.visa()
+        )
+        self.patch(
+            "PaymentIntent.create",
+            side_effect=stripe.error.CardError("declined", "card", "card_declined"),
+        )
+
+        self.assertIsNone(self.charge())
+
+    def test_a_payment_that_needs_more_steps_returns_none(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(
+            self.visa()
+        )
+        self.patch("PaymentIntent.create").return_value = stripe_object(
+            id="pi_1", status="requires_action"
+        )
+
+        self.assertIsNone(self.charge())
+
+    def test_other_stripe_errors_are_raised_so_nobody_is_charged_twice(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(
+            self.visa()
+        )
+        self.patch(
+            "PaymentIntent.create",
+            side_effect=stripe.error.APIConnectionError("timeout"),
+        )
+
+        with self.assertRaises(stripe.error.APIConnectionError):
+            self.charge()
+
+    def test_without_a_card_nothing_is_charged(self):
+        create = self.patch("PaymentIntent.create")
+
+        self.assertIsNone(self.charge())
+        create.assert_not_called()
+
+    def test_the_endpoint_returns_only_the_brand_and_last_four(self):
+        self.link_customer()
+        self.patch("Customer.retrieve").return_value = self.customer_with_default(
+            self.visa()
+        )
+        client = APIClient()
+        client.force_authenticate(self.buyer)
+
+        response = client.get("/api/clubs/by-subdomain/cardclub/saved-card/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(), {"card": {"brand": "visa", "last4": "4242"}}
+        )
+
+    def test_the_endpoint_returns_null_for_a_guest(self):
+        response = APIClient().get("/api/clubs/by-subdomain/cardclub/saved-card/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"card": None})

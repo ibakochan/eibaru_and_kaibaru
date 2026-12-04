@@ -2,7 +2,7 @@ import stripe
 from django.conf import settings
 from django.db import transaction
 
-from .charge_amounts import platform_fee_yen
+from .charge_amounts import platform_fee_kwargs, platform_fee_yen
 from .models import StripeCustomer
 import logging
 logger = logging.getLogger(__name__)
@@ -184,6 +184,113 @@ def get_or_create_stripe_customer(user, club):
         obj.save(update_fields=["stripe_customer_id"])
 
         return obj
+
+
+def default_saved_card(user, club):
+    """The logged-in user's default card at this club, or None.
+
+    One rule for the "pay now with the saved card" label and for the
+    charge itself. Only reads: it never creates a customer, so a user
+    with no customer row has no card. Returns a dict with customer_id,
+    payment_method_id, brand and last4.
+    """
+    if (
+        user is None
+        or not getattr(user, "is_authenticated", False)
+        or not club.stripe_account_id
+    ):
+        return None
+
+    row = (
+        StripeCustomer.objects
+        .filter(user=user, club=club)
+        .exclude(stripe_customer_id="")
+        .first()
+    )
+    if row is None:
+        return None
+
+    try:
+        customer = stripe.Customer.retrieve(
+            row.stripe_customer_id,
+            expand=["invoice_settings.default_payment_method"],
+            stripe_account=club.stripe_account_id,
+        )
+        if customer.get("deleted", False):
+            return None
+
+        payment_method = (
+            customer.get("invoice_settings") or {}
+        ).get("default_payment_method")
+        if isinstance(payment_method, str):
+            payment_method = stripe.PaymentMethod.retrieve(
+                payment_method,
+                stripe_account=club.stripe_account_id,
+            )
+    except stripe.error.StripeError:
+        logger.warning(
+            "[SAVED CARD] Lookup failed user=%s club=%s",
+            user.id,
+            club.id,
+            exc_info=True,
+        )
+        return None
+
+    card = (payment_method or {}).get("card")
+    if not card:
+        return None
+
+    return {
+        "customer_id": row.stripe_customer_id,
+        "payment_method_id": payment_method["id"],
+        "brand": card.get("brand") or "",
+        "last4": card.get("last4") or "",
+    }
+
+
+def charge_default_card(
+    user,
+    club,
+    *,
+    amount,
+    metadata,
+    idempotency_key,
+    currency="jpy",
+):
+    """Charge the user's default card without Checkout.
+
+    Returns the succeeded PaymentIntent. A declined card or one that
+    needs extra authentication returns None so the caller can open
+    Checkout instead. Other Stripe errors raise, because the charge may
+    have gone through and a second payment must not follow.
+    """
+    card = default_saved_card(user, club)
+    if card is None:
+        return None
+
+    try:
+        intent = stripe.PaymentIntent.create(
+            amount=amount,
+            currency=currency,
+            **platform_fee_kwargs(amount),
+            customer=card["customer_id"],
+            payment_method=card["payment_method_id"],
+            off_session=True,
+            confirm=True,
+            metadata=metadata,
+            stripe_account=club.stripe_account_id,
+            idempotency_key=idempotency_key,
+        )
+    except (stripe.error.CardError, stripe.error.InvalidRequestError):
+        logger.info(
+            "[SAVED CARD] Charge declined user=%s club=%s",
+            user.id,
+            club.id,
+            exc_info=True,
+        )
+        return None
+
+    return intent if intent.status == "succeeded" else None
 
 
 def saved_card_checkout_options(stripe_customer_id):

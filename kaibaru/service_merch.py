@@ -17,7 +17,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from .charge_amounts import normalize_paid_amount, persisted_charge_amount, platform_fee_kwargs
-from .models import Member, MerchOrder, StockItem, Subscription
+from .models import Member, MerchOrder, StockItem
 
 HOLD_MINUTES = 31
 CHECKOUT_MINUTES = 30
@@ -251,57 +251,30 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
 
 
 def _charge_saved_card(order):
-    member = order.member
+    """Pay a logged-in buyer's order with their default card, or None."""
     club = order.club
-    if member is None or not member.owner_id or not club.stripe_account_id:
+    if order.user_id is None or not club.stripe_account_id:
         return None
-    if not Subscription.objects.filter(
-        owner=member.owner,
-        club=club,
-        billing_method="stripe",
-        status="active",
-    ).exists():
-        return None
-    from .stripe_service import get_or_create_stripe_customer
+
+    from .stripe_service import charge_default_card
 
     stripe.api_key = settings.STRIPE_SECRET_KEY
     try:
-        customer = get_or_create_stripe_customer(member.owner, club)
-        stripe_customer = stripe.Customer.retrieve(
-            customer.stripe_customer_id,
-            expand=["invoice_settings.default_payment_method"],
-            stripe_account=club.stripe_account_id,
-        )
-        default_payment_method = (
-            stripe_customer.get("invoice_settings", {}).get("default_payment_method")
-        )
-        if not default_payment_method:
-            return None
-        payment_method_id = (
-            default_payment_method["id"]
-            if isinstance(default_payment_method, dict)
-            else default_payment_method
-        )
-        charge_amount = persisted_charge_amount(order)
-        intent = stripe.PaymentIntent.create(
-            amount=charge_amount,
+        intent = charge_default_card(
+            order.user,
+            club,
+            amount=persisted_charge_amount(order),
             currency="jpy",
-            **platform_fee_kwargs(charge_amount),
-            customer=customer.stripe_customer_id,
-            payment_method=payment_method_id,
-            off_session=True,
-            confirm=True,
             metadata={
                 "merch_order_id": str(order.id),
                 "club_id": str(club.id),
                 "kind": "merch",
             },
-            stripe_account=club.stripe_account_id,
             idempotency_key=f"merch_order_{order.id}",
         )
-    except (stripe.error.CardError, stripe.error.InvalidRequestError, stripe.error.StripeError):
+    except stripe.error.StripeError:
         return None
-    if intent.status != "succeeded":
+    if intent is None:
         return None
     _mark_stripe_paid(order.id, intent.id, "")
     order.refresh_from_db()
