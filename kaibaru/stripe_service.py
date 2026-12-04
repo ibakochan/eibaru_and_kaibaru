@@ -40,6 +40,66 @@ def create_customer(name, metadata, *, stripe_account):
     )
 
 
+def _customer_has_subscription(customer_id, *, stripe_account):
+    """True when the customer holds a subscription that is not canceled."""
+    try:
+        subscriptions = stripe.Subscription.list(
+            customer=customer_id,
+            limit=1,
+            stripe_account=stripe_account,
+        )
+        return bool(subscriptions.data)
+    except Exception:
+        logger.warning(
+            "[STRIPE CUSTOMER] Subscription check failed customer=%s",
+            customer_id,
+            exc_info=True,
+        )
+        return False
+
+
+def find_stripe_customer_by_metadata(user, club):
+    """Return the live customer already tied to this user and club, or None.
+
+    Customers are created with user_id and club_id metadata, so a row
+    that lost its id can be re-linked instead of duplicated. When
+    several match, the oldest one holding a subscription wins, and
+    without any subscription the oldest one wins. A failed search counts
+    as "nothing found" and the caller creates a customer.
+    """
+    try:
+        results = stripe.Customer.search(
+            query=(
+                f"metadata['user_id']:'{user.id}' "
+                f"AND metadata['club_id']:'{club.id}'"
+            ),
+            limit=100,
+            stripe_account=club.stripe_account_id,
+        )
+        customers = sorted(
+            (c for c in results.data if not c.get("deleted", False)),
+            key=lambda c: c.get("created") or 0,
+        )
+        if len(customers) <= 1:
+            return customers[0] if customers else None
+
+        for customer in customers:
+            if _customer_has_subscription(
+                customer.id,
+                stripe_account=club.stripe_account_id,
+            ):
+                return customer
+        return customers[0]
+    except Exception:
+        logger.warning(
+            "[STRIPE CUSTOMER] Metadata lookup failed user=%s club=%s",
+            user.id,
+            club.id,
+            exc_info=True,
+        )
+    return None
+
+
 def get_or_create_stripe_customer(user, club):
     with transaction.atomic():
         obj, _ = (
@@ -54,6 +114,8 @@ def get_or_create_stripe_customer(user, club):
         # ---------------------------------------------------------
         # Existing local customer ID
         # ---------------------------------------------------------
+
+        replaced_customer_id = obj.stripe_customer_id
 
         if obj.stripe_customer_id:
 
@@ -88,18 +150,31 @@ def get_or_create_stripe_customer(user, club):
                 )
 
         # ---------------------------------------------------------
-        # No valid Stripe customer → create one
+        # No valid Stripe customer → re-link one found by metadata
         # ---------------------------------------------------------
 
-        customer = stripe.Customer.create(
-            email=user.email,
-            metadata={
-                "user_id": user.id,
-                "club_id": club.id,
-            },
-            stripe_account=club.stripe_account_id,
-            idempotency_key=f"create_customer_{user.id}_{club.id}",
-        )
+        customer = find_stripe_customer_by_metadata(user, club)
+
+        # ---------------------------------------------------------
+        # Nothing found → create one
+        # ---------------------------------------------------------
+
+        if customer is None:
+            # A replacement gets its own key so Stripe cannot hand back
+            # the customer it is replacing.
+            idempotency_key = f"create_customer_{user.id}_{club.id}"
+            if replaced_customer_id:
+                idempotency_key += f"_after_{replaced_customer_id}"
+
+            customer = stripe.Customer.create(
+                email=user.email,
+                metadata={
+                    "user_id": user.id,
+                    "club_id": club.id,
+                },
+                stripe_account=club.stripe_account_id,
+                idempotency_key=idempotency_key[:255],
+            )
 
         # ---------------------------------------------------------
         # Update existing local row OR populate newly-created row
@@ -109,3 +184,89 @@ def get_or_create_stripe_customer(user, club):
         obj.save(update_fields=["stripe_customer_id"])
 
         return obj
+
+
+def saved_card_checkout_options(stripe_customer_id):
+    """Checkout kwargs that show Stripe's optional "save my card" checkbox.
+
+    The checkbox needs a Stripe customer to save the card on, so guest
+    checkouts get nothing. Payments in subscription mode save the card
+    on their own and do not use this.
+    """
+    if not stripe_customer_id:
+        return {}
+    return {
+        "saved_payment_method_options": {
+            "payment_method_save": "enabled",
+        },
+    }
+
+
+def save_default_card_from_checkout(session, *, stripe_account):
+    """Make the card used in a completed Checkout the customer's default.
+
+    Subscription checkouts always save their card, so it becomes the
+    default. One-off payments only change it when the buyer ticked the
+    save checkbox, which leaves the card attached to the customer with
+    allow_redisplay "always".
+
+    Returns the payment method id that became the default, or None.
+    """
+    customer_id = session.get("customer")
+    if not customer_id:
+        return None
+
+    mode = session.get("mode")
+    payment_method_id = None
+
+    if mode == "subscription":
+        subscription_id = session.get("subscription")
+        if not subscription_id:
+            return None
+
+        subscription = stripe.Subscription.retrieve(
+            subscription_id,
+            stripe_account=stripe_account,
+        )
+        payment_method_id = subscription.get("default_payment_method")
+
+        if not payment_method_id:
+            saved = stripe.PaymentMethod.list(
+                customer=customer_id,
+                type="card",
+                limit=1,
+                stripe_account=stripe_account,
+            )
+            if saved.data:
+                payment_method_id = saved.data[0].id
+
+    elif mode == "payment":
+        payment_intent_id = session.get("payment_intent")
+        if session.get("payment_status") != "paid" or not payment_intent_id:
+            return None
+
+        payment_intent = stripe.PaymentIntent.retrieve(
+            payment_intent_id,
+            expand=["payment_method"],
+            stripe_account=stripe_account,
+        )
+        payment_method = payment_intent.get("payment_method")
+        if not payment_method:
+            return None
+
+        if (
+            payment_method.get("customer") != customer_id
+            or payment_method.get("allow_redisplay") != "always"
+        ):
+            return None
+        payment_method_id = payment_method.id
+
+    if not payment_method_id:
+        return None
+
+    stripe.Customer.modify(
+        customer_id,
+        invoice_settings={"default_payment_method": payment_method_id},
+        stripe_account=stripe_account,
+    )
+    return payment_method_id

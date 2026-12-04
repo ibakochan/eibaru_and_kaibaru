@@ -15,7 +15,10 @@ from .models import (
     TicketGrant,
     TicketUsage,
 )
-from .stripe_service import get_or_create_stripe_customer
+from .stripe_service import (
+    get_or_create_stripe_customer,
+    saved_card_checkout_options,
+)
 from .cash_reservations import resolve_payment_method
 from .charge_amounts import persisted_charge_amount, platform_fee_kwargs
 from .discounts import calculate_age
@@ -1206,6 +1209,11 @@ class MemberReservationService:
                 session_kwargs["customer"] = (
                     stripe_customer
                     .stripe_customer_id
+                )
+                session_kwargs.update(
+                    saved_card_checkout_options(
+                        stripe_customer.stripe_customer_id
+                    )
                 )
 
             else:

@@ -23,6 +23,7 @@ from django.db import IntegrityError
 from .stripe_service import (
     apply_platform_fee_to_draft_invoice,
     get_or_create_stripe_customer,
+    save_default_card_from_checkout,
 )
 logger = logging.getLogger(__name__)
 
@@ -157,6 +158,20 @@ def stripe_connected_webhook(request):
         session = event["data"]["object"]
 
         metadata = session.get("metadata", {})
+
+        # The card used here becomes the customer's default so the next
+        # purchase can be charged without opening Checkout. A failure
+        # must not block the payment handling below.
+        try:
+            save_default_card_from_checkout(
+                session,
+                stripe_account=account_id,
+            )
+        except Exception:
+            logger.exception(
+                "[CHECKOUT] Could not save the default card session=%s",
+                session.get("id"),
+            )
 
         # =========================================================
         # EVENT RESERVATION CHECKOUT

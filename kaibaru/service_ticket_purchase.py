@@ -12,7 +12,10 @@ from .models import (
     TicketGrant,
     Subscription,
 )
-from .stripe_service import get_or_create_stripe_customer
+from .stripe_service import (
+    get_or_create_stripe_customer,
+    saved_card_checkout_options,
+)
 
 
 STRIPE_CHECKOUT_MINUTES = 30
@@ -453,6 +456,10 @@ class TicketPurchaseService:
                 "customer": (
                     stripe_customer
                     .stripe_customer_id
+                ),
+
+                **saved_card_checkout_options(
+                    stripe_customer.stripe_customer_id
                 ),
             }
 

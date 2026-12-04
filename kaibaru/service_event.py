@@ -48,7 +48,10 @@ from .reservation_checkout_recovery import (
     same_checkout_person,
     soft_delete_reservation,
 )
-from .stripe_service import get_or_create_stripe_customer
+from .stripe_service import (
+    get_or_create_stripe_customer,
+    saved_card_checkout_options,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -1182,6 +1185,9 @@ def _create_checkout_session(
 
     if stripe_customer:
         session_kwargs["customer"] = stripe_customer.stripe_customer_id
+        session_kwargs.update(
+            saved_card_checkout_options(stripe_customer.stripe_customer_id)
+        )
     else:
         session_kwargs["customer_email"] = customer_email
 

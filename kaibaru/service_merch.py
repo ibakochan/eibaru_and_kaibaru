@@ -339,10 +339,16 @@ def _start_checkout(order, origin):
     if fee:
         kwargs["payment_intent_data"] = fee
     if order.user_id:
-        from .stripe_service import get_or_create_stripe_customer
+        from .stripe_service import (
+            get_or_create_stripe_customer,
+            saved_card_checkout_options,
+        )
 
         customer = get_or_create_stripe_customer(order.user, club)
         kwargs["customer"] = customer.stripe_customer_id
+        kwargs.update(
+            saved_card_checkout_options(customer.stripe_customer_id)
+        )
     elif order.email:
         kwargs["customer_email"] = order.email
     session = stripe.checkout.Session.create(**kwargs)

@@ -23,7 +23,10 @@ from .rules_reservations import (
     request_is_fresh,
     resolve_max_days_ahead,
 )
-from .stripe_service import get_or_create_stripe_customer
+from .stripe_service import (
+    get_or_create_stripe_customer,
+    saved_card_checkout_options,
+)
 from .charge_amounts import persisted_charge_amount, platform_fee_yen
 from .tasks_emails import (
     send_visitor_reservation_confirmation_email,
@@ -454,6 +457,9 @@ def _open_new_checkout(prepared):
         )
         customer_kwargs = {
             "customer": stripe_customer.stripe_customer_id,
+            **saved_card_checkout_options(
+                stripe_customer.stripe_customer_id
+            ),
         }
 
     charge_amounts = [
