@@ -1,0 +1,175 @@
+<style>
+  .start-login label {
+    display: block;
+    margin: 0 0 12px;
+    font-size: 13px;
+    text-align: left;
+  }
+  .start-login input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border: 1px solid #cbd2d9;
+    border-radius: 8px;
+    font-size: 16px;
+  }
+  .start-login .or {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: #7b8794;
+  }
+  .start-login .forgot {
+    display: block;
+    width: auto;
+    margin: 12px auto 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #4b5563;
+    font: inherit;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .start-login .reset {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e4e7eb;
+  }
+  .start-login .reset p { margin: 0 0 10px; font-size: 13px; line-height: 1.6; }
+  .start-login [hidden] { display: none !important; }
+</style>
+<div class="start-login">
+  <p class="message">{{ login_message }}</p>
+
+  <form id="start-login-form">
+    {% csrf_token %}
+    <p id="start-login-error" class="message" hidden></p>
+    <label>
+      {% if english %}Email{% else %}メールアドレス{% endif %}
+      <input id="start-login-email" type="email" autocomplete="email" required>
+    </label>
+    <label>
+      {% if english %}Password{% else %}パスワード{% endif %}
+      <input id="start-login-password" type="password" autocomplete="current-password" required>
+    </label>
+    <button id="start-login-submit" type="submit">{% if english %}Log in{% else %}ログイン{% endif %}</button>
+  </form>
+
+  <button class="forgot" id="start-forgot-open" type="button">{% if english %}Forgot your password?{% else %}パスワードを忘れた方{% endif %}</button>
+
+  <div class="reset" id="start-reset-panel" hidden>
+    <p>{% if english %}Enter the email on the account. If there is an account, we'll send a page where you can choose a new password.{% else %}登録したメールアドレスを入力してください。アカウントがある場合、新しいパスワードを決めるページを送ります。{% endif %}</p>
+    <p id="start-reset-error" class="message" hidden></p>
+    <p id="start-reset-done" class="success" hidden></p>
+    <label>
+      {% if english %}Email{% else %}メールアドレス{% endif %}
+      <input id="start-reset-email" type="email" autocomplete="email">
+    </label>
+    <button id="start-reset-submit" type="button">{% if english %}Send reset email{% else %}再設定メールを送る{% endif %}</button>
+  </div>
+
+  <p class="or">{% if english %}or{% else %}または{% endif %}</p>
+  <a class="home" href="{{ login_google_url }}">{% if english %}Continue with Google{% else %}Googleでログイン{% endif %}</a>
+</div>
+<script>
+  (function () {
+    var english = {% if english %}true{% else %}false{% endif %};
+    var form = document.getElementById("start-login-form");
+
+    function csrfToken() {
+      var input = form.querySelector("input[name=csrfmiddlewaretoken]");
+      return input ? input.value : "";
+    }
+
+    function show(id, message) {
+      var node = document.getElementById(id);
+      node.hidden = !message;
+      node.textContent = message || "";
+    }
+
+    document.getElementById("start-forgot-open").addEventListener("click", function () {
+      document.getElementById("start-reset-panel").hidden = false;
+      this.hidden = true;
+    });
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var button = document.getElementById("start-login-submit");
+      button.disabled = true;
+      show("start-login-error", "");
+      try {
+        var response = await fetch("/accounts/saas/login/", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken(),
+          },
+          body: JSON.stringify({
+            email: document.getElementById("start-login-email").value,
+            password: document.getElementById("start-login-password").value,
+          }),
+        });
+        if (response.ok) {
+          // A fresh GET of this same link, so a refused POST is not resent.
+          window.location.assign(window.location.pathname);
+          return;
+        }
+        if (response.status === 401) {
+          show("start-login-error", english ? "The email or password is wrong." : "メールアドレスまたはパスワードが違います。");
+        } else if (response.status === 403) {
+          show("start-login-error", english ? "Verify your email before logging in." : "メール認証を完了してからログインしてください。");
+        } else {
+          show("start-login-error", english ? "Could not log in." : "ログインに失敗しました");
+        }
+      } catch (err) {
+        show("start-login-error", english ? "Could not log in." : "ログインに失敗しました");
+      }
+      button.disabled = false;
+    });
+
+    document.getElementById("start-reset-submit").addEventListener("click", async function () {
+      var email = document.getElementById("start-reset-email").value.trim();
+      var button = this;
+      show("start-reset-error", "");
+      if (!email || email.indexOf("@") === -1) {
+        show("start-reset-error", english ? "Enter an email address." : "メールアドレスを入力してください。");
+        return;
+      }
+      button.disabled = true;
+      try {
+        var response = await fetch("/accounts/saas/password-reset/", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken(),
+          },
+          body: JSON.stringify({ email: email, language: english ? "en" : "ja" }),
+        });
+        var data = await response.json().catch(function () { return null; });
+        if (!response.ok) {
+          show("start-reset-error", (data && data.detail) || (english ? "Couldn't send that." : "送信できませんでした。"));
+          button.disabled = false;
+          return;
+        }
+        show(
+          "start-reset-done",
+          (data && data.detail) ||
+            (english
+              ? "If an account uses that email, a password reset email is on its way."
+              : "ご入力のメールアドレスにアカウントがある場合、パスワード再設定のご案内を送信しました。")
+        );
+        button.hidden = true;
+      } catch (err) {
+        show("start-reset-error", english ? "Couldn't send that." : "送信できませんでした。");
+        button.disabled = false;
+      }
+    });
+  })();
+</script>

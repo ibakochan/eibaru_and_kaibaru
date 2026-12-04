@@ -733,6 +733,14 @@ def _save_not_started(
 
 class ServiceReservationStartService:
     @staticmethod
+    def booker(token):
+        """The account that made the booking and its club, or (None, None)."""
+        reservation = _load_start(token)
+        if reservation is None:
+            return None, None
+        return reservation.user_id, reservation.club
+
+    @staticmethod
     def preview(token):
         reservation = _load_start(token)
         if reservation is None:

@@ -72,6 +72,16 @@ def queue_reservation_start_email(start_token):
 class ReservationStartService:
 
     @staticmethod
+    def booker(token):
+        """The account that made the booking and its club, or (None, None)."""
+        reservations = _load(token)
+
+        if not reservations:
+            return None, None
+
+        return reservations[0].user_id, reservations[0].club
+
+    @staticmethod
     def preview(token):
         reservations = _load(token)
 

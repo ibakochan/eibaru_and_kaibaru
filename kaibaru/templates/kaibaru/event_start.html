@@ -130,11 +130,16 @@
       {% endif %}
       {% if mode == "done" %}
         <p class="success">{% if english %}Your booking is confirmed. A confirmation email is on its way.{% else %}予約が確定しました。確認メールをお送りしました。{% endif %}</p>
+      {% elif mode == "login" %}
+        {% include "kaibaru/_start_login.html" %}
       {% elif mode == "ready" %}
-        <form method="post">
+        <form method="post"{% if saved_card %} onsubmit="return confirm('{{ saved_card.confirm|escapejs }}')"{% endif %}>
           {% csrf_token %}
-          <button type="submit">{{ continue_label }}</button>
+          <button type="submit">{% if saved_card %}{{ saved_card.label }}{% else %}{{ continue_label }}{% endif %}</button>
         </form>
+        {% if saved_card %}
+        <p class="note">{{ saved_card.notice }}</p>
+        {% else %}
         <p class="note">
           {% if english %}
             {% if is_free %}
@@ -154,6 +159,7 @@
             {% endif %}
           {% endif %}
         </p>
+        {% endif %}
       {% endif %}
       <a class="home" href="{{ home_url }}">{% if english %}Back to the club{% else %}クラブのページへ{% endif %}</a>
     {% endif %}

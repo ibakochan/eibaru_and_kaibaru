@@ -1,6 +1,7 @@
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
+from .link_access import handle_start
 from .service_reservation_start import (
     ReservationStartError,
     ReservationStartService,
@@ -10,30 +11,14 @@ from .shown import shown
 
 @require_http_methods(["GET", "POST"])
 def start_reservation(request, token):
-    if request.method == "GET":
-        return _render(
-            request,
-            ReservationStartService.preview(token),
-        )
-
-    try:
-        result = ReservationStartService.begin(token)
-    except ReservationStartError as exc:
-        state = ReservationStartService.preview(token)
-        state["message"] = exc.message
-
-        if not (
-            exc.retryable and state.get("mode") == "ready"
-        ):
-            if state.get("mode") != "invalid":
-                state["mode"] = "error"
-
-        return _render(request, state, status=400)
-
-    if result.get("redirect_url"):
-        return redirect(result["redirect_url"])
-
-    return _render(request, result)
+    return handle_start(
+        request,
+        token,
+        service=ReservationStartService,
+        error_cls=ReservationStartError,
+        render_page=_render,
+        supports_card=True,
+    )
 
 
 def _render(request, context, status=200):

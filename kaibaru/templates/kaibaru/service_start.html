@@ -130,6 +130,8 @@
       {% endif %}
       {% if mode == "done" %}
         <p class="success">{% if english %}Your booking is confirmed. A confirmation email is on its way.{% else %}予約が確定しました。確認メールをお送りしました。{% endif %}</p>
+      {% elif mode == "login" %}
+        {% include "kaibaru/_start_login.html" %}
       {% elif mode == "ready" %}
         <form method="post">
           {% csrf_token %}
