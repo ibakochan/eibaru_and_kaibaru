@@ -4,6 +4,7 @@ Japanese mode returns the original string. English mode replaces it only
 when the whole string is one of the known system messages.
 """
 
+import re
 
 _PAGE_EN = {
     "このリンクは無効です。": "This link is not valid.",
@@ -50,7 +51,39 @@ _PAGE_EN = {
     "移管の依頼を送信しました。": "The transfer request was sent.",
     "同じ名前と生年月日の会員が、すでにあなたのアカウントにいます。": "Your account already has a member with the same name and date of birth.",
     "受け取るアカウントに、同じ会員の同じプランがすでにあります。": "The receiving account already has this member on that plan.",
+    "このレッスンは現在予約を受け付けていません。": "This class isn't open for booking right now.",
+    "このクラブではオンライン決済が設定されていません。": "This club hasn't set up online payments.",
+    "決済ページを準備しています。数秒後にもう一度開いてください。": "We're getting the payment page ready. Please open the link again in a few seconds.",
+    "このレッスンでは現地でのお支払いを利用できなくなりました。もう一度お申し込みください。": "Paying at the club is no longer available for this class. Please book again.",
+    "このイベントでは現地でのお支払いを利用できなくなりました。もう一度お申し込みください。": "Paying at the venue is no longer available for this event. Please book again.",
+    "この予約では現地でのお支払いを利用できなくなりました。もう一度お申し込みください。": "Paying at the studio is no longer available for this booking. Please book again.",
+    "このレッスンは満員です。": "This class is full.",
+    "このイベントは満員です。": "This event is full.",
+    "過去の日付は予約できません。": "You can't book a date that has already passed.",
+    "予約できるのは当日のみです。": "You can only book for today.",
+    "ご希望のスタッフはこの時間に予約できなくなりました。もう一度お申し込みください。": "Your preferred staff member is no longer available at that time. Please book again.",
+    "この時間は、このサロンの別の予約と重なっています。": "This time overlaps another booking you have at this salon.",
 }
+
+# Messages with a number or name in them, matched as a whole.
+_PAGE_EN_PATTERNS = (
+    (
+        re.compile(r"^予約できるのは本日より(\d+)日先までです。$"),
+        "You can book up to {0} days ahead.",
+    ),
+    (
+        re.compile(r"^このレッスンの会員予約は(\d+)件までです。上限に達しています。$"),
+        "You've reached the limit of {0} member bookings for this class.",
+    ),
+    (
+        re.compile(r"^このレッスンの一般予約は(\d+)件までです。上限に達しています。$"),
+        "You've reached the limit of {0} drop-in bookings for this class.",
+    ),
+    (
+        re.compile(r"^このコースの一般予約は(\d+)件までです。上限に達しています。$"),
+        "You've reached the limit of {0} bookings for this service.",
+    ),
+)
 
 
 def shown(english, text):
@@ -58,6 +91,10 @@ def shown(english, text):
         return text
     if text in _PAGE_EN:
         return _PAGE_EN[text]
+    for pattern, english_text in _PAGE_EN_PATTERNS:
+        found = pattern.match(text)
+        if found:
+            return english_text.format(*found.groups())
     from .message_en import MESSAGE_EN
 
     return MESSAGE_EN.get(text, text)

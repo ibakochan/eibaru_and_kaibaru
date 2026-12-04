@@ -13,9 +13,12 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from .custom_domain_hosts import club_public_host
 from .cash_reservations import (
     DEFAULT_PAYMENT_OPTION,
+    OPTION_CASH,
     allowed_payment_methods,
+    card_payments_ready,
     clean_payment_option,
     resolve_payment_method,
 )
@@ -1398,7 +1401,8 @@ def _start_page(reservation):
         "total_amount": reservation.amount,
         "is_free": is_free,
         "is_cash": is_cash,
-        "home_url": f"https://{club.subdomain}.kaibaru.jp/",
+        "home_url": f"https://{club_public_host(club)}/",
+        "home_host": club_public_host(club),
         "continue_label": (
             ("Confirm booking" if is_free or is_cash else "Continue to payment")
             if english
@@ -2180,13 +2184,17 @@ def save_section_event(*, club, section_id, title, payload):
         "starts_at": starts_at,
         "reservation_limit": _optional_cap(payload.get("reservation_limit")),
         "audience": audience,
-        "reservation_payment_options": clean_payment_option(
-            payload.get("payment_options"),
-            default=(
-                existing_event.reservation_payment_options
-                if existing_event is not None
-                else DEFAULT_PAYMENT_OPTION
-            ),
+        "reservation_payment_options": (
+            OPTION_CASH
+            if not card_payments_ready(club)
+            else clean_payment_option(
+                payload.get("payment_options"),
+                default=(
+                    existing_event.reservation_payment_options
+                    if existing_event is not None
+                    else DEFAULT_PAYMENT_OPTION
+                ),
+            )
         ),
         "title_color": _color(payload.get("title_color"), "#1c1917"),
         "description_color": _color(payload.get("description_color"), "#57534e"),

@@ -5,6 +5,7 @@ from accounts.models import CustomUser
 import logging
 logger = logging.getLogger(__name__)
 
+from .custom_domain_hosts import club_public_host
 from .models import Club, SubscriptionItem, Member
 from django.db import transaction
  
@@ -1704,8 +1705,8 @@ def send_visitor_reservation_confirmation_email(
         reservation.reservation_date.weekday()
     ]
 
-    reservation_date = (
-        reservation.reservation_date.strftime("%B %d, %Y" if english else "%Y年%m月%d日")
+    reservation_date = format_date(
+        reservation.reservation_date, "en" if english else "ja"
     )
 
     start_time = reservation.lesson.start_time.strftime(
@@ -1948,14 +1949,14 @@ def send_reservation_start_email(self, start_token):
         else "お客様"
     )
     link = (
-        f"https://{club.subdomain}.kaibaru.jp/"
+        f"https://{club_public_host(club)}/"
         f"start_reservation/{start_token}/"
     )
 
     if club.language == "en":
         weekday_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         weekday = weekday_names[reservation.reservation_date.weekday()]
-        reservation_date = reservation.reservation_date.strftime("%B %d, %Y")
+        reservation_date = format_date(reservation.reservation_date, "en")
         people = []
         for person in reservations:
             if person.age is None:
@@ -1973,25 +1974,24 @@ def send_reservation_start_email(self, start_token):
         kind_en = (
             "intro class"
             if reservation.reservation_type == Reservation.ReservationType.TRIAL
-            else "visit"
+            else "drop-in"
         )
         subject = f"{club_name}: finish your {kind_en} booking"
         message = (
             f"Hi {greeting},\n\n"
-            f"Thanks for requesting a {kind_en} at {club_name}.\n"
-            f"It is not booked yet.\n"
-            f"Open the link below to finish.\n\n"
-            f"Request\n"
+            f"Thanks for requesting a {kind_en} booking at {club_name}.\n"
+            f"It isn't confirmed yet. Open the link below to finish.\n\n"
+            f"Your request\n"
             f"Class: {lesson.title}\n"
             f"Date: {reservation_date} ({weekday})\n"
             f"Time: {start_time}–{end_time}\n"
-            f"Who is coming:\n"
+            f"Who's coming:\n"
             f"{people_text}\n\n"
-            f"Fee: {price_text}\n\n"
-            f"Continue:\n"
+            f"Price: {price_text}\n\n"
+            f"Finish your booking:\n"
             f"{link}\n\n"
-            f"This link lasts {START_LINK_HOURS} hours.\n"
-            f"The spot is not held until you open the link and start.\n\n"
+            f"This link is valid for {START_LINK_HOURS} hours.\n"
+            f"Your spot isn't held until you open the link and continue.\n\n"
             f"{club_name}"
         )
     else:
@@ -2369,7 +2369,7 @@ def send_event_reservation_start_email(self, start_token):
     if reservation.price_name:
         price_text = f"{reservation.price_name} {price_text}"
     link = (
-        f"https://{club.subdomain}.kaibaru.jp/"
+        f"https://{club_public_host(club)}/"
         f"start_event_reservation/{start_token}/"
     )
     subject = f"【{club_name}】イベント予約手続きのご案内"
@@ -2398,16 +2398,15 @@ def send_event_reservation_start_email(self, start_token):
         message = (
             f"Hi {reservation.full_name},\n\n"
             f"Thanks for signing up for an event at {club_name}.\n"
-            f"It isn't confirmed yet.\n"
-            f"Open this link and finish the booking.\n\n"
-            f"What you signed up for\n"
+            f"It isn't confirmed yet. Open the link below to finish.\n\n"
+            f"Your booking\n"
             f"Event: {event.title}\n"
             f"When: {_format_event_when(event, 'en')}\n"
             f"Price: {price_text}\n\n"
-            f"Continue:\n"
+            f"Finish your booking:\n"
             f"{link}\n\n"
-            f"This link lasts {START_LINK_HOURS} hours.\n"
-            f"Your spot is not held until you open the link and start.\n\n"
+            f"This link is valid for {START_LINK_HOURS} hours.\n"
+            f"Your spot isn't held until you open the link and continue.\n\n"
             f"{club_name}"
         )
     _send_event_email(
@@ -2768,7 +2767,9 @@ def send_service_reservation_start_email(self, start_token):
     club = reservation.club
     course = reservation.course
     club_name = club.title or club.subdomain or ("the studio" if club_is_english(club) else "サロン")
-    course_name = course.name if course else (reservation.price_name or "コース")
+    course_name = course.name if course else (
+        reservation.price_name or ("Service" if club_is_english(club) else "コース")
+    )
     weekday = WEEKDAY_NAMES[reservation.reservation_date.weekday()]
     date_text = reservation.reservation_date.strftime("%Y年%m月%d日")
     start_text = reservation.start_time.strftime("%H:%M")
@@ -2777,7 +2778,7 @@ def send_service_reservation_start_email(self, start_token):
     if reservation.payment_method == "cash" and reservation.amount > 0:
         price_text = f"{price_text}（現地払い）"
     link = (
-        f"https://{club.subdomain}.kaibaru.jp/"
+        f"https://{club_public_host(club)}/"
         f"start_service_reservation/{start_token}/"
     )
     subject = f"【{club_name}】ご予約手続きのご案内"
@@ -2810,17 +2811,16 @@ def send_service_reservation_start_email(self, start_token):
         message = (
             f"Hi {reservation.full_name},\n\n"
             f"Thanks for requesting a booking at {club_name}.\n"
-            f"It isn't confirmed yet.\n"
-            f"Open this link and finish it.\n\n"
-            f"What you requested\n"
+            f"It isn't confirmed yet. Open the link below to finish.\n\n"
+            f"Your booking\n"
             f"Service: {course_name}\n"
             f"When: {date_text} ({weekday})\n"
             f"Time: {start_text}–{end_text}\n"
             f"Price: {price_text}\n\n"
-            f"Continue:\n"
+            f"Finish your booking:\n"
             f"{link}\n\n"
-            f"This link lasts {START_LINK_HOURS} hours.\n"
-            f"Your spot is not held until you open the link and start.\n\n"
+            f"This link is valid for {START_LINK_HOURS} hours.\n"
+            f"Your spot isn't held until you open the link and continue.\n\n"
             f"{club_name}"
         )
     _send_event_email(
@@ -2871,7 +2871,9 @@ def send_service_reservation_confirmation_email(self, reservation_id):
     club = reservation.club
     course = reservation.course
     club_name = club.title or club.subdomain or ("the studio" if club_is_english(club) else "サロン")
-    course_name = course.name if course else (reservation.price_name or "コース")
+    course_name = course.name if course else (
+        reservation.price_name or ("Service" if club_is_english(club) else "コース")
+    )
     weekday = WEEKDAY_NAMES[reservation.reservation_date.weekday()]
     date_text = reservation.reservation_date.strftime("%Y年%m月%d日")
     start_text = reservation.start_time.strftime("%H:%M")

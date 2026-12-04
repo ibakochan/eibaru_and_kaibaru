@@ -2454,16 +2454,12 @@ class LessonSerializer(serializers.ModelSerializer):
         validate_age_range_attrs(attrs, self.instance)
         validate_reservation_cap_attrs(attrs, self.instance)
 
-        from .cash_reservations import OPTION_CASH
+        from .cash_reservations import OPTION_CASH, card_payments_ready
 
         if "reservation_payment_options" in attrs:
-            if not club.stripe_account_id and attrs["reservation_payment_options"] != OPTION_CASH:
-                raise serializers.ValidationError({
-                    "reservation_payment_options": (
-                        "Stripe未連携のため、現地払いのみ設定できます。"
-                    )
-                })
-        elif not self.instance and not club.stripe_account_id:
+            if not card_payments_ready(club):
+                attrs["reservation_payment_options"] = OPTION_CASH
+        elif not self.instance and not card_payments_ready(club):
             attrs["reservation_payment_options"] = OPTION_CASH
 
         from .layout_templates import club_has_member_section
@@ -3564,6 +3560,16 @@ class ClubSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     "join_picture_min_age": "年齢は0〜120で入力してください。"
                 })
+
+        from .cash_reservations import OPTION_CASH, card_payments_ready
+
+        if self.instance and not card_payments_ready(self.instance):
+            for field in (
+                "lesson_reservation_payment_options",
+                "service_reservation_payment_options",
+            ):
+                if field in attrs and attrs[field] != OPTION_CASH:
+                    attrs[field] = OPTION_CASH
 
         if "join_terms" in attrs and attrs["join_terms"] is not None:
             terms = str(attrs["join_terms"]).strip()

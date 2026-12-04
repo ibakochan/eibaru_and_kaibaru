@@ -72,9 +72,16 @@ def clean_payment_option(value, *, default=DEFAULT_PAYMENT_OPTION):
     return text
 
 
+def card_payments_ready(club):
+    """Card needs a connected account that has finished Stripe's form."""
+    return bool(getattr(club, "stripe_account_id", None)) and bool(
+        getattr(club, "stripe_onboarding_completed", False)
+    )
+
+
 def allowed_payment_methods(club, option):
-    """Methods a visitor may pick. Without Stripe the venue is the only way."""
-    if not getattr(club, "stripe_account_id", None):
+    """Methods a visitor may pick. Until onboarding finishes, the venue is the only way."""
+    if not card_payments_ready(club):
         return {CASH}
     if option not in PAYMENT_OPTIONS:
         option = DEFAULT_PAYMENT_OPTION

@@ -7,6 +7,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from .cash_reservations import allowed_payment_methods
+from .club_language import pick
+from .custom_domain_hosts import club_public_host
 from .models import Club, Lesson, Reservation
 from .reservation_checkout_recovery import (
     read_stripe_payment,
@@ -701,7 +703,8 @@ def _page_context(reservations, lesson, club):
         "is_free": is_free,
         "is_cash": is_cash,
         "kind": kind,
-        "home_url": f"https://{club.subdomain}.kaibaru.jp/",
+        "home_url": f"https://{club_public_host(club)}/",
+        "home_host": club_public_host(club),
         "continue_label": (
             ("Confirm booking" if is_free or is_cash else "Continue to payment")
             if english
@@ -851,8 +854,13 @@ def _assert_trials_available(reservations):
 
             if other.status == Reservation.Status.PAID:
                 raise ReservationStartError(
-                    f"{reservation.full_name}さんは、このクラブで"
-                    "体験予約をすでにご利用済みです。"
+                    pick(
+                        reservation.club,
+                        f"{reservation.full_name}さんは、このクラブで"
+                        "体験予約をすでにご利用済みです。",
+                        f"{reservation.full_name} has already taken an "
+                        "intro class here.",
+                    )
                 )
 
             if (
@@ -860,9 +868,15 @@ def _assert_trials_available(reservations):
                 and hold_is_active(other, now_cutoff)
             ):
                 raise ReservationStartError(
-                    f"{reservation.full_name}さんの体験予約は"
-                    "お支払い手続き中です。"
-                    "メールのリンクからお支払いを続けてください。"
+                    pick(
+                        reservation.club,
+                        f"{reservation.full_name}さんの体験予約は"
+                        "お支払い手続き中です。"
+                        "メールのリンクからお支払いを続けてください。",
+                        f"{reservation.full_name}'s intro class booking is "
+                        "waiting for payment. Use the link in the email "
+                        "to pay.",
+                    )
                 )
 
 

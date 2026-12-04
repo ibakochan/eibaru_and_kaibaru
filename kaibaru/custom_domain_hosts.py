@@ -54,6 +54,21 @@ def active_custom_domain(subdomain):
     return domain
 
 
+def club_public_host(club):
+    """The host a club's site is served from: its live custom domain,
+    otherwise subdomain.kaibaru.jp. Works from the club row alone."""
+    domain = (getattr(club, "custom_domain", "") or "").strip().lower().rstrip(".")
+    if (
+        getattr(club, "custom_domain_status", "") == "active"
+        and domain
+        and not is_platform_host(domain)
+        and "/" not in domain
+        and "\\" not in domain
+    ):
+        return domain
+    return f"{club.subdomain}.kaibaru.jp"
+
+
 def custom_domain_redirect_url(host, path):
     """
     Where a Kaibaru subdomain should send the browser once its own domain is live.

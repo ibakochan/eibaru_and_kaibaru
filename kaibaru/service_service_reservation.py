@@ -19,6 +19,7 @@ from .cash_reservations import (
     resolve_payment_method,
 )
 from .charge_amounts import persisted_charge_amount, platform_fee_kwargs
+from .custom_domain_hosts import club_public_host
 from .models import ServiceCourse, ServiceReservation
 from .reservation_checkout_recovery import (
     checkout_content_changed,
@@ -821,7 +822,7 @@ def _start_page(reservation):
     start_text = reservation.start_time.strftime("%H:%M")
     end_text = reservation.end_time.strftime("%H:%M")
     course_name = (
-        course.name if course is not None else (reservation.price_name or ("Course" if english else "コース"))
+        course.name if course is not None else (reservation.price_name or ("Service" if english else "コース"))
     )
     if english:
         weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][
@@ -843,7 +844,8 @@ def _start_page(reservation):
         "total_amount": reservation.amount,
         "is_free": is_free,
         "is_cash": is_cash,
-        "home_url": f"https://{club.subdomain}.kaibaru.jp/",
+        "home_url": f"https://{club_public_host(club)}/",
+        "home_host": club_public_host(club),
         "continue_label": (
             ("Confirm booking" if is_free or is_cash else "Continue to payment")
             if english

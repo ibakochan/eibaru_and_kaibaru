@@ -5899,6 +5899,7 @@ class ClubViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
         from .cash_reservations import (
             OPTION_CASH,
+            card_payments_ready,
             clean_payment_option,
         )
         from .service_worker_schedule import assignment_mode
@@ -5906,7 +5907,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         payment_options = clean_payment_option(
             getattr(club, "service_reservation_payment_options", None),
         )
-        if not club.stripe_account_id:
+        if not card_payments_ready(club):
             payment_options = OPTION_CASH
 
         from .visitor_booking import (
@@ -5959,16 +5960,7 @@ class ClubViewSet(viewsets.ModelViewSet):
                 )
             except ValueError as exc:
                 return Response({"detail": str(exc)}, status=400)
-            if not club.stripe_account_id and option != OPTION_CASH:
-                return Response(
-                    {
-                        "detail": (
-                            "Stripe未連携のため、現地払いのみ設定できます。"
-                        )
-                    },
-                    status=400,
-                )
-            if not club.stripe_account_id:
+            if not card_payments_ready(club):
                 option = OPTION_CASH
             club.service_reservation_payment_options = option
             update_fields.append("service_reservation_payment_options")
@@ -6030,7 +6022,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         saved_option = clean_payment_option(
             club.service_reservation_payment_options,
         )
-        if not club.stripe_account_id:
+        if not card_payments_ready(club):
             saved_option = OPTION_CASH
         return Response({
             "service_slot_step_minutes": club.service_slot_step_minutes,

@@ -260,6 +260,99 @@ class SavedCardLinkTests(SimpleTestCase):
         self.assertEqual(got.state["message"], "later")
 
 
+class ClubHostTests(SimpleTestCase):
+    def club(self, **fields):
+        return SimpleNamespace(
+            subdomain="credit",
+            custom_domain="",
+            custom_domain_status="",
+            **fields,
+        )
+
+    def test_subdomain_without_custom_domain(self):
+        from kaibaru.custom_domain_hosts import club_public_host
+
+        self.assertEqual(club_public_host(self.club()), "credit.kaibaru.jp")
+
+    def test_pending_custom_domain_stays_on_subdomain(self):
+        from kaibaru.custom_domain_hosts import club_public_host
+
+        club = self.club()
+        club.custom_domain = "credit.example.com"
+        club.custom_domain_status = "pending"
+
+        self.assertEqual(club_public_host(club), "credit.kaibaru.jp")
+
+    def test_active_custom_domain_is_used(self):
+        from kaibaru.custom_domain_hosts import club_public_host
+
+        club = self.club()
+        club.custom_domain = "Credit.Example.com."
+        club.custom_domain_status = "active"
+
+        self.assertEqual(club_public_host(club), "credit.example.com")
+
+
+class CardOnboardingTests(SimpleTestCase):
+    def test_account_id_alone_is_pay_at_the_club(self):
+        from kaibaru.cash_reservations import allowed_payment_methods
+
+        club = SimpleNamespace(
+            stripe_account_id="acct_1",
+            stripe_onboarding_completed=False,
+        )
+
+        self.assertEqual(allowed_payment_methods(club, "stripe"), {"cash"})
+
+    def test_finished_onboarding_keeps_card(self):
+        from kaibaru.cash_reservations import allowed_payment_methods
+
+        club = SimpleNamespace(
+            stripe_account_id="acct_1",
+            stripe_onboarding_completed=True,
+        )
+
+        self.assertEqual(allowed_payment_methods(club, "stripe"), {"stripe"})
+        self.assertEqual(
+            allowed_payment_methods(club, "both"), {"stripe", "cash"}
+        )
+
+
+class EnglishMessageTests(SimpleTestCase):
+    def test_known_start_page_messages_read_naturally(self):
+        from kaibaru.shown import shown
+
+        self.assertEqual(
+            shown(True, "このレッスンは満員です。"), "This class is full."
+        )
+        self.assertEqual(
+            shown(True, "このクラブではオンライン決済が設定されていません。"),
+            "This club hasn't set up online payments.",
+        )
+
+    def test_messages_with_numbers(self):
+        from kaibaru.shown import shown
+
+        self.assertEqual(
+            shown(True, "予約できるのは本日より3日先までです。"),
+            "You can book up to 3 days ahead.",
+        )
+        self.assertEqual(
+            shown(
+                True,
+                "このレッスンの一般予約は2件までです。上限に達しています。",
+            ),
+            "You've reached the limit of 2 drop-in bookings for this class.",
+        )
+
+    def test_japanese_pages_keep_the_original(self):
+        from kaibaru.shown import shown
+
+        self.assertEqual(
+            shown(False, "このレッスンは満員です。"), "このレッスンは満員です。"
+        )
+
+
 class StartTemplateTests(SimpleTestCase):
     templates = (
         "kaibaru/reservation_start.html",
@@ -306,6 +399,19 @@ class StartTemplateTests(SimpleTestCase):
             self.assertIn("Visa •••• 4242で今すぐ支払う", html, name)
             self.assertIn("決済ページに進みます", html, name)
             self.assertNotIn("支払いへ進む", html, name)
+
+    def test_back_link_shows_the_club_address(self):
+        for name in self.templates:
+            html = render_to_string(
+                name,
+                self.base(
+                    mode="ready",
+                    home_url="https://credit.kaibaru.jp/",
+                    home_host="credit.kaibaru.jp",
+                ),
+            )
+            self.assertIn(">credit.kaibaru.jp</a>", html, name)
+            self.assertNotIn("クラブのページへ", html, name)
 
     def test_ready_page_without_card_is_unchanged(self):
         for name in self.templates:
