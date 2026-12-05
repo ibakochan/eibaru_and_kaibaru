@@ -253,6 +253,8 @@ def create_makeup_lesson(source, day, start, end):
 
 
 def cancel_club_day(club, day, note=""):
+    from .models import LessonDateStaff
+
     lessons = Lesson.objects.filter(club=club, section_id__isnull=False)
     count = 0
     for lesson in lessons:
@@ -265,6 +267,7 @@ def cancel_club_day(club, day, note=""):
             date=day,
             defaults={"note": (note or "終日休講")[:200]},
         )
+        LessonDateStaff.objects.filter(lesson=lesson, date=day).delete()
         count += 1
     return count
 
