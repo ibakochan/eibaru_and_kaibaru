@@ -2779,9 +2779,15 @@ def _event_reservation_urls(row, user, event):
     if not is_own:
         return None, None
 
-    from .reservation_cancel import cancel_url, restore_url
+    from .reservation_cancel import (
+        cancel_url,
+        participant_may_restore,
+        restore_url,
+    )
 
     if row.canceled:
+        if not participant_may_restore(row):
+            return None, None
         return None, restore_url(row.club, "event", row.id)
     return cancel_url(row.club, "event", row.id), None
 
@@ -4245,14 +4251,19 @@ class ReservationSerializer(serializers.ModelSerializer):
         if not obj.canceled:
             return None
 
-        from .reservation_cancel import owner_may_restore_free, restore_url
+        from .reservation_cancel import (
+            owner_may_restore_free,
+            participant_may_restore,
+            restore_url,
+        )
 
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        if not self._is_own_reservation(obj) and not owner_may_restore_free(obj, user):
-            return None
-
-        return restore_url(obj.club, "lesson", obj.id)
+        if owner_may_restore_free(obj, user):
+            return restore_url(obj.club, "lesson", obj.id)
+        if self._is_own_reservation(obj) and participant_may_restore(obj):
+            return restore_url(obj.club, "lesson", obj.id)
+        return None
 
     def get_can_refund(self, obj):
         from .service_reservation_refund import reservation_is_refundable

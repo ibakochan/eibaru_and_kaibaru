@@ -83,7 +83,9 @@
     {% elif mode == "already" %}
       <h1>{% if english %}Already cancelled{% else %}キャンセル済みです{% endif %}</h1>
       <p class="message">{{ message }}</p>
-      <a class="home" href="{{ restore_url }}">{% if english %}Undo the cancellation{% else %}キャンセルを取り消す{% endif %}</a>
+      {% if restore_url %}
+        <a class="home" href="{{ restore_url }}">{% if english %}Undo the cancellation{% else %}キャンセルを取り消す{% endif %}</a>
+      {% endif %}
       <a class="home" href="{{ home_url }}">{% if english %}Back to the club{% else %}ホームページに戻る{% endif %}</a>
     {% elif mode == "done" %}
       <h1>{% if english %}Cancelled{% else %}キャンセルしました{% endif %}</h1>
@@ -94,7 +96,11 @@
       {% else %}
         <p class="success">{% if english %}The booking is cancelled.{% else %}予約をキャンセルしました。{% endif %}</p>
       {% endif %}
-      <p>{% if english %}A link to undo this was sent to the email address on the booking.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。{% endif %}</p>
+      {% if restore_url %}
+        <p>{% if english %}A link to undo this was sent to the email address on the booking.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。{% endif %}</p>
+      {% else %}
+        <p>{% if english %}Canceled card bookings cannot be restored. Please make a new booking if you still want to come.{% else %}カード払いでキャンセルした予約は取り消せません。必要なら新しく予約してください。{% endif %}</p>
+      {% endif %}
       <a class="home" href="{{ home_url }}">{% if english %}Back to the club{% else %}ホームページに戻る{% endif %}</a>
     {% elif mode == "restored" %}
       <h1>{% if english %}Cancellation undone{% else %}キャンセルを取り消しました{% endif %}</h1>

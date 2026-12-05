@@ -2629,7 +2629,23 @@ def send_reservation_canceled_email(self, kind, reservation_id):
     else:
         kept = "この予約に料金は発生していません。"
 
-    link = _restore_link(club, kind, reservation.id)
+    from .reservation_cancel import participant_may_restore
+
+    can_restore = participant_may_restore(reservation)
+    restore_ja = (
+        (
+            f"まだ日時が過ぎておらず、定員に空きがある場合は、"
+            f"次のリンクからキャンセルを取り消せます。\n"
+            f"{_restore_link(club, kind, reservation.id)}\n\n"
+        )
+        if can_restore
+        else (
+            "カード払いでキャンセルした予約は取り消せません。"
+            "必要なら新しく予約してください。\n\n"
+            if (reservation.payment_method or "") == "stripe"
+            else ""
+        )
+    )
     subject = f"【{club_name}】予約をキャンセルしました"
     message = (
         f"{reservation.full_name} 様\n\n"
@@ -2638,9 +2654,7 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         f"■ キャンセルした予約\n"
         f"{label}：{title}\n"
         f"日時：{when_text}\n\n"
-        f"まだ日時が過ぎておらず、定員に空きがある場合は、"
-        f"次のリンクからキャンセルを取り消せます。\n"
-        f"{link}\n\n"
+        f"{restore_ja}"
         f"{club_name}"
     )
     if club_is_english(club):
@@ -2667,6 +2681,19 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         else:
             when_text = format_event_when(reservation.event, "en")
             label = "Event"
+        restore_en = (
+            (
+                f"If the time hasn't passed and there's still room, you can undo it here:\n"
+                f"{_restore_link(club, kind, reservation.id)}\n\n"
+            )
+            if can_restore
+            else (
+                "Canceled card bookings cannot be restored. "
+                "Please make a new booking if you still want to come.\n\n"
+                if (reservation.payment_method or "") == "stripe"
+                else ""
+            )
+        )
         subject = f"[{club_name}] Booking cancelled"
         message = (
             f"Hi {reservation.full_name},\n\n"
@@ -2675,8 +2702,7 @@ def send_reservation_canceled_email(self, kind, reservation_id):
             f"What was cancelled\n"
             f"{label}: {title}\n"
             f"When: {when_text}\n\n"
-            f"If the time hasn't passed and there's still room, you can undo it here:\n"
-            f"{link}\n\n"
+            f"{restore_en}"
             f"{club_name}"
         )
     _send_event_email(

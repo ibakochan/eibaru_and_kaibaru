@@ -143,6 +143,18 @@ def restore_reservation(request, token):
         context["message"] = "この予約はキャンセルされていません。"
         return _render(request, context)
 
+    from .reservation_cancel import participant_may_restore
+
+    if not participant_may_restore(reservation):
+        context["mode"] = "closed"
+        context["message"] = (
+            "Card bookings that were canceled cannot be restored. "
+            "Please make a new booking."
+            if context.get("english")
+            else "カード払いでキャンセルした予約は取り消せません。新しく予約してください。"
+        )
+        return _render(request, context)
+
     blocked = _restore_block_reason(kind, reservation)
     if blocked:
         context["mode"] = "closed"
@@ -158,6 +170,16 @@ def restore_reservation(request, token):
         if locked is None or not locked.canceled:
             context["mode"] = "closed"
             context["message"] = "この予約はキャンセルされていません。"
+            return _render(request, context)
+
+        if not participant_may_restore(locked):
+            context["mode"] = "closed"
+            context["message"] = (
+                "Card bookings that were canceled cannot be restored. "
+                "Please make a new booking."
+                if context.get("english")
+                else "カード払いでキャンセルした予約は取り消せません。新しく予約してください。"
+            )
             return _render(request, context)
 
         blocked = _restore_block_reason(kind, locked)
@@ -309,6 +331,8 @@ def _page_context(kind, reservation):
         when_text = format_event_when(reservation.event, "en" if english else "ja")
 
     uses_ticket = getattr(reservation, "payment_method", "") == "ticket"
+    from .reservation_cancel import participant_restore_allowed_for_method
+
     return {
         "english": english,
         "club_name": club.title or club.subdomain or ("the club" if english else "クラブ"),
@@ -319,7 +343,12 @@ def _page_context(kind, reservation):
         "is_paid_amount": reservation.amount > 0 and not uses_ticket,
         "uses_ticket": uses_ticket,
         "home_url": f"https://{club.subdomain}.kaibaru.jp/",
-        "restore_url": restore_url(club, kind, reservation.id),
+        # Built before/after cancel; Stripe customers never get undo.
+        "restore_url": (
+            restore_url(club, kind, reservation.id)
+            if participant_restore_allowed_for_method(reservation)
+            else ""
+        ),
     }
 
 
