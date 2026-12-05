@@ -29,7 +29,7 @@ def reservation_is_refundable(reservation, user):
     if reservation.club.owner_id != user.id:
         return False
 
-    if reservation.refunded_at:
+    if reservation.refunded_at or reservation.canceled or reservation.is_deleted:
         return False
 
     if reservation.status != Reservation.Status.PAID:

@@ -60,10 +60,13 @@ def _reservation_row(reservation, user=None):
     }
     if user is not None:
         from .cash_reservations import cash_state, owner_cash_flags
+        from .service_reservation_refund import reservation_is_refundable
 
         row["cash_status"] = cash_state(reservation)
         row["platform_fee_applied"] = bool(reservation.platform_fee_applied)
+        row["refunded"] = bool(reservation.refunded_at)
         row.update(owner_cash_flags(reservation, user))
+        row["can_refund"] = reservation_is_refundable(reservation, user)
     return row
 
 

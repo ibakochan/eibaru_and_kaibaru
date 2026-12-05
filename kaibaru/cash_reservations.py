@@ -38,12 +38,14 @@ ACTION_UNPAID = "unpaid"
 ACTION_NO_SHOW = "no_show"
 ACTION_CLEAR_NO_SHOW = "clear_no_show"
 ACTION_CANCEL = "cancel"
+ACTION_RESTORE_PAID = "restore_paid"
 ACTIONS = (
     ACTION_PAID,
     ACTION_UNPAID,
     ACTION_NO_SHOW,
     ACTION_CLEAR_NO_SHOW,
     ACTION_CANCEL,
+    ACTION_RESTORE_PAID,
 )
 PAST_DATE_MESSAGE = "予約日を過ぎた予約の状態は変えられません。"
 
@@ -281,8 +283,8 @@ def owner_cash_flags(reservation, user, *, now=None):
 
     Floor staff (owner, any instructor, any manager) can mark received,
     no-show, or cancel unpaid cash. History editors (owner, manager) can
-    unmark received, clear no-show, and cancel a paid booking in the
-    current month only.
+    unmark received, clear no-show, cancel a paid booking, or restore a
+    canceled cash booking to received — current month only.
     """
     flags = {
         "can_mark_paid": False,
@@ -290,13 +292,27 @@ def owner_cash_flags(reservation, user, *, now=None):
         "can_mark_no_show": False,
         "can_clear_no_show": False,
         "can_cancel": False,
+        "can_restore_paid": False,
     }
+
+    history = _history_editor(reservation, user)
+    floor = _lesson_floor_staff(reservation, user)
+
+    # Canceled cash: history can restore to received in the current month.
+    if (
+        is_cash_reservation(reservation)
+        and reservation.status == "paid"
+        and reservation.canceled
+        and not reservation.is_deleted
+        and not getattr(reservation, "refunded_at", None)
+    ):
+        if history and not cash_month_is_closed(reservation):
+            flags["can_restore_paid"] = True
+        return flags
 
     if not _live_cash_row(reservation):
         return flags
 
-    floor = _lesson_floor_staff(reservation, user)
-    history = _history_editor(reservation, user)
     if not floor and not history:
         return flags
 
@@ -377,8 +393,9 @@ def apply_cash_action(*, kind, reservation_id, action, user):
 
         if action == ACTION_PAID and cash_month_is_closed(reservation):
             raise CashReservationError(CLOSED_MONTH_MESSAGE)
-        # History corrections (undo paid / clear no-show) must work after
-        # the visit day. Cancel of an already-paid row is gated below.
+        # History corrections (undo paid / clear no-show / restore) must
+        # work after the visit day. Cancel of an already-paid row is gated
+        # below.
         if (
             cash_date_is_past(reservation)
             and action
@@ -387,6 +404,7 @@ def apply_cash_action(*, kind, reservation_id, action, user):
                 ACTION_PAID,
                 ACTION_UNPAID,
                 ACTION_CLEAR_NO_SHOW,
+                ACTION_RESTORE_PAID,
             )
         ):
             raise CashReservationError(PAST_DATE_MESSAGE)
@@ -394,18 +412,35 @@ def apply_cash_action(*, kind, reservation_id, action, user):
         if not is_cash_reservation(reservation):
             raise CashReservationError("現地払いの予約ではありません。")
 
-        if reservation.canceled:
-            raise CashReservationError(
-                "キャンセルされた予約は変更できません。"
-                "先にキャンセルを取り消してください。"
-            )
-
         if reservation.status != "paid":
             raise CashReservationError("確定した予約ではありません。")
 
         floor = _lesson_floor_staff(reservation, user)
         history = _history_editor(reservation, user)
-        if action in (ACTION_UNPAID, ACTION_CLEAR_NO_SHOW):
+
+        if action == ACTION_RESTORE_PAID:
+            if not history:
+                raise CashReservationError(
+                    "この操作はオーナーか管理人が行います。",
+                    403,
+                )
+            if cash_month_is_closed(reservation):
+                raise CashReservationError(CLOSED_MONTH_EDIT_MESSAGE)
+            if not reservation.canceled:
+                raise CashReservationError(
+                    "キャンセルされていない予約です。"
+                )
+            if getattr(reservation, "refunded_at", None):
+                raise CashReservationError(
+                    "返金済みの予約は戻せません。"
+                )
+            _assert_cash_restore_has_spot(kind, reservation)
+        elif reservation.canceled:
+            raise CashReservationError(
+                "キャンセルされた予約は変更できません。"
+                "先にキャンセルを取り消してください。"
+            )
+        elif action in (ACTION_UNPAID, ACTION_CLEAR_NO_SHOW):
             if not history:
                 raise CashReservationError(
                     "この操作はオーナーか管理人が行います。",
@@ -499,9 +534,46 @@ def _run_action(reservation, action):
             reservation.save(update_fields=update_fields)
         return
 
+    if action == ACTION_RESTORE_PAID:
+        # Accidental cancel fix: bring the booking back as received.
+        reservation.canceled = False
+        reservation.no_show = False
+        if reservation.paid_at is None:
+            reservation.paid_at = timezone.now()
+        reservation.save(update_fields=["canceled", "no_show", "paid_at"])
+        return
+
     if reservation.no_show:
         reservation.no_show = False
         reservation.save(update_fields=["no_show"])
+
+
+def _assert_cash_restore_has_spot(kind, reservation):
+    """Block restore when the lesson/event is already full again."""
+    try:
+        if kind == KIND_EVENT or isinstance(reservation, EventReservation):
+            from .service_event import assert_event_has_spots, hold_cutoff_at
+
+            assert_event_has_spots(
+                event=reservation.event,
+                hold_cutoff=hold_cutoff_at(),
+                needed=1,
+                exclude_ids=[reservation.id],
+            )
+        else:
+            from .rules_reservations import assert_lesson_has_spots, hold_cutoff_at
+
+            assert_lesson_has_spots(
+                lesson=reservation.lesson,
+                reservation_date=reservation.reservation_date,
+                hold_cutoff=hold_cutoff_at(),
+                needed=1,
+                exclude_ids=[reservation.id],
+            )
+    except ValueError as exc:
+        raise CashReservationError(
+            str(exc) or "定員に達しているため、キャンセルを取り消せません。"
+        ) from exc
 
 
 def payload_for(reservation, user):
