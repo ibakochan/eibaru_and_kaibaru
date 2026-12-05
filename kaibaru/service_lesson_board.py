@@ -68,10 +68,9 @@ def _reservation_row(reservation, user=None):
 
 
 def lesson_upcoming(lesson):
-    """Upcoming floor bookings and absences, grouped by date.
+    """Open unpaid reservations and absences from today forward, grouped by date.
 
-    Cash that is already received, canceled, or no-show belongs in
-    reservation history — not on this lesson board.
+    Paid, canceled, and no-show bookings belong in reservation history.
     """
     today = timezone.localdate()
     reservations = (
@@ -82,8 +81,9 @@ def lesson_upcoming(lesson):
             reservation_date__gte=today,
             canceled=False,
             no_show=False,
+            paid_at__isnull=True,
         )
-        .exclude(Q(payment_method="cash") & Q(paid_at__isnull=False))
+        .exclude(payment_method="stripe")
         .select_related("lesson")
         .order_by("reservation_date", "id")
     )
@@ -107,10 +107,7 @@ def lesson_upcoming(lesson):
         return row
 
     for reservation in reservations:
-        state = reservation_state(reservation)
-        if state in ("canceled", "no_show"):
-            continue
-        if state == "paid" and (reservation.payment_method or "") == "cash":
+        if reservation_state(reservation) != "open":
             continue
         bucket(reservation.reservation_date)["reservations"].append(
             _reservation_row(reservation)

@@ -300,17 +300,19 @@ def owner_cash_flags(reservation, user, *, now=None):
     if not floor and not history:
         return flags
 
+    # Previous calendar months are locked for every cash status change.
+    if cash_month_is_closed(reservation):
+        return flags
+
     if reservation.no_show:
         if history:
             flags["can_clear_no_show"] = True
         return flags
 
     if reservation.paid_at is not None:
-        # Undo paid any time until the platform fee locks it.
-        # Paid → canceled only inside the visit's calendar month.
+        # History editors: undo received, or cancel (also clears paid_at).
         if history and not reservation.platform_fee_applied:
             flags["can_unmark_paid"] = True
-        if history and not cash_month_is_closed(reservation):
             flags["can_cancel"] = True
         return flags
 
@@ -409,6 +411,8 @@ def apply_cash_action(*, kind, reservation_id, action, user):
                     "この操作はオーナーか管理人が行います。",
                     403,
                 )
+            if cash_month_is_closed(reservation):
+                raise CashReservationError(CLOSED_MONTH_EDIT_MESSAGE)
         elif action == ACTION_CANCEL and reservation.paid_at is not None:
             if not history:
                 raise CashReservationError(
@@ -417,6 +421,11 @@ def apply_cash_action(*, kind, reservation_id, action, user):
                 )
             if cash_month_is_closed(reservation):
                 raise CashReservationError(CLOSED_MONTH_EDIT_MESSAGE)
+            if reservation.platform_fee_applied:
+                raise CashReservationError(
+                    "この支払いはすでにKaibaruの手数料に含まれているため、"
+                    "取り消せません。"
+                )
         elif action in (ACTION_PAID, ACTION_NO_SHOW, ACTION_CANCEL):
             if not floor:
                 raise CashReservationError(
@@ -477,9 +486,17 @@ def _run_action(reservation, action):
                 "欠席として記録された予約はキャンセルできません。"
                 "先に欠席を取り消してください。"
             )
+        update_fields = []
+        if reservation.paid_at is not None:
+            # Canceling a received cash booking also clears paid_at so
+            # it no longer counts as income for that month.
+            reservation.paid_at = None
+            update_fields.append("paid_at")
         if not reservation.canceled:
             reservation.canceled = True
-            reservation.save(update_fields=["canceled"])
+            update_fields.append("canceled")
+        if update_fields:
+            reservation.save(update_fields=update_fields)
         return
 
     if reservation.no_show:
