@@ -4084,7 +4084,12 @@ class LessonViewSet(viewsets.ModelViewSet):
             clear_lesson_date_staff(lesson, day_value)
             return Response(lesson_date_status(lesson, day_value))
         if action_name == "cancel":
-            payload = cancel_lesson_date(lesson, day_value, request.data.get("note") or "")
+            try:
+                payload = cancel_lesson_date(
+                    lesson, day_value, request.data.get("note") or ""
+                )
+            except ValueError as exc:
+                return Response({"detail": str(exc)}, status=400)
             makeup = request.data.get("makeup")
             if isinstance(makeup, str) and makeup.strip():
                 import json
@@ -4115,6 +4120,23 @@ class LessonViewSet(viewsets.ModelViewSet):
                 return Response({"detail": message}, status=400)
             return Response(payload)
         return Response({"detail": "操作を指定してください。"}, status=400)
+
+    @action(detail=True, methods=["get"], url_path="date-overrides")
+    def date_overrides(self, request, pk=None):
+        from datetime import date as date_cls
+        from .service_instructor_sessions import list_lesson_date_overrides
+
+        lesson = self.get_object()
+        if not has_permission(request.user, lesson.club, "lessons"):
+            return Response({"detail": LESSON_PERMISSION_MESSAGE}, status=403)
+        from_raw = (request.query_params.get("from") or "").strip()
+        from_day = None
+        if from_raw:
+            try:
+                from_day = date_cls.fromisoformat(from_raw)
+            except ValueError:
+                return Response({"detail": "日付が正しくありません。"}, status=400)
+        return Response(list_lesson_date_overrides(lesson, from_day=from_day))
 
 
 class ParticipationViewSet(viewsets.ModelViewSet):
@@ -5364,6 +5386,65 @@ class ClubViewSet(viewsets.ModelViewSet):
         if message:
             return Response({"detail": message}, status=status.HTTP_400_BAD_REQUEST)
         return Response(payload)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/upcoming-cancels",
+    )
+    def upcoming_cancels(self, request, subdomain=None):
+        from .service_instructor_sessions import list_upcoming_cancels
+
+        club = Club.objects.filter(subdomain=subdomain, is_deleted=False).first()
+        if not club:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            days = int(request.query_params.get("days") or 30)
+        except (TypeError, ValueError):
+            days = 30
+        days = max(1, min(days, 90))
+        return Response({"cancels": list_upcoming_cancels(club, days=days)})
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/instructors/(?P<instructor_id>\d+)/week",
+    )
+    def instructor_week(self, request, subdomain=None, instructor_id=None):
+        from datetime import date as date_cls, timedelta
+
+        from .service_instructor_sessions import instructor_week_entries
+
+        club = Club.objects.filter(subdomain=subdomain, is_deleted=False).first()
+        if not club:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+        member = club.members.filter(
+            id=instructor_id, is_instructor=True
+        ).first()
+        if not member:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+        user = request.user
+        owns = (
+            user.is_authenticated
+            and (
+                member.owner_id == user.id
+                or member.user_id == user.id
+                or club.owner_id == user.id
+                or has_permission(user, club, "lessons")
+            )
+        )
+        if not owns:
+            return Response({"detail": "許可なし"}, status=403)
+        raw = (request.query_params.get("week_start") or "").strip()
+        if raw:
+            try:
+                week_start = date_cls.fromisoformat(raw)
+            except ValueError:
+                return Response({"detail": "日付が正しくありません。"}, status=400)
+        else:
+            today = timezone.localdate()
+            week_start = today - timedelta(days=today.weekday())
+        return Response(instructor_week_entries(club, member, week_start))
 
     @action(
         detail=False,

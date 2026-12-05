@@ -367,7 +367,18 @@ def set_default_instructors(lesson, instructor_ids):
     ], None
 
 
+def _assert_lesson_weekday(lesson, day: date):
+    occurs_on = getattr(lesson, "occurs_on", None)
+    if occurs_on is not None:
+        if occurs_on != day:
+            raise ValueError("このレッスンはその日にはありません。")
+        return
+    if day.weekday() != int(lesson.weekday):
+        raise ValueError("このレッスンがある曜日の日付を選んでください。")
+
+
 def cancel_lesson_date(lesson, day: date, note=""):
+    _assert_lesson_weekday(lesson, day)
     cancel, _created = LessonDateCancel.objects.update_or_create(
         lesson=lesson,
         date=day,
@@ -389,8 +400,12 @@ def uncancel_lesson_date(lesson, day: date):
 
 
 def set_lesson_date_staff(lesson, day: date, instructor_ids, note=""):
+    try:
+        _assert_lesson_weekday(lesson, day)
+    except ValueError as exc:
+        return None, str(exc)
     if is_lesson_canceled(lesson, day):
-        return None, "休講の日には担当を設定できません。休講を解除してください。"
+        return None, "この日は休講です。休講を解除してから代行を設定してください。"
     ids = []
     for raw in instructor_ids or []:
         try:
@@ -469,6 +484,180 @@ def lesson_date_status(lesson, day: date):
         "replaced": replaced,
         "instructors": instructors,
         "fee_yen": lesson_fee_yen(lesson),
+    }
+
+
+def list_lesson_date_overrides(lesson, *, from_day=None):
+    """Upcoming (or from_day onward) substitutions and cancels for one lesson."""
+    start = from_day or timezone.localdate()
+    cancels = [
+        {
+            "date": row.date.isoformat(),
+            "note": row.note or "",
+        }
+        for row in LessonDateCancel.objects.filter(
+            lesson=lesson, date__gte=start
+        ).order_by("date", "id")
+    ]
+    staff_rows = (
+        LessonDateStaff.objects.filter(lesson=lesson, date__gte=start)
+        .prefetch_related(
+            Prefetch(
+                "members",
+                queryset=LessonDateStaffMember.objects.select_related(
+                    "instructor"
+                ).order_by("position", "id"),
+            )
+        )
+        .order_by("date", "id")
+    )
+    substitutions = []
+    for row in staff_rows:
+        substitutions.append({
+            "date": row.date.isoformat(),
+            "note": row.note or "",
+            "instructors": [
+                {"id": member.instructor_id, "full_name": member.instructor.full_name}
+                for member in row.members.all()
+                if member.instructor_id
+            ],
+        })
+    defaults = [
+        {"id": member.id, "full_name": member.full_name}
+        for member in default_instructors(lesson)
+    ]
+    return {
+        "lesson_id": lesson.id,
+        "weekday": int(lesson.weekday),
+        "defaults": defaults,
+        "substitutions": substitutions,
+        "cancels": cancels,
+    }
+
+
+def list_upcoming_cancels(club, *, days=30):
+    """Canceled lesson dates from today through days ahead (inclusive)."""
+    today = timezone.localdate()
+    end = today.fromordinal(today.toordinal() + max(0, int(days)))
+    rows = (
+        LessonDateCancel.objects.filter(
+            lesson__club=club,
+            lesson__section_id__isnull=False,
+            date__gte=today,
+            date__lte=end,
+        )
+        .select_related("lesson")
+        .order_by("date", "lesson__start_time", "lesson_id")
+    )
+    return [
+        {
+            "lesson_id": row.lesson_id,
+            "lesson_title": row.lesson.title,
+            "date": row.date.isoformat(),
+            "start_time": row.lesson.start_time.strftime("%H:%M"),
+            "end_time": row.lesson.end_time.strftime("%H:%M"),
+            "note": row.note or "",
+        }
+        for row in rows
+    ]
+
+
+def instructor_week_entries(club, instructor, week_start: date):
+    """Mon–Sun week of lessons this instructor teaches or covers."""
+    from .service_lesson_inactive import lesson_held_on
+
+    if week_start.weekday() != 0:
+        week_start = week_start.fromordinal(
+            week_start.toordinal() - week_start.weekday()
+        )
+    week_end = week_start.fromordinal(week_start.toordinal() + 6)
+    lessons = list(
+        Lesson.objects.filter(club=club, section_id__isnull=False)
+        .select_related("instructor")
+        .prefetch_related("lesson_instructors__instructor")
+    )
+    canceled = {
+        (lesson_id, day)
+        for lesson_id, day in LessonDateCancel.objects.filter(
+            lesson__club=club, date__gte=week_start, date__lte=week_end
+        ).values_list("lesson_id", "date")
+    }
+    staff_by_key = {}
+    for staff in LessonDateStaff.objects.filter(
+        lesson__club=club, date__gte=week_start, date__lte=week_end
+    ).prefetch_related(
+        Prefetch(
+            "members",
+            queryset=LessonDateStaffMember.objects.select_related("instructor").order_by(
+                "position", "id"
+            ),
+        )
+    ):
+        staff_by_key[(staff.lesson_id, staff.date)] = [
+            row.instructor
+            for row in staff.members.all()
+            if row.instructor_id
+        ]
+
+    entries = []
+    day = week_start
+    while day <= week_end:
+        for lesson in lessons:
+            occurs_on = getattr(lesson, "occurs_on", None)
+            if occurs_on is not None:
+                if occurs_on != day:
+                    continue
+            elif day.weekday() != int(lesson.weekday):
+                continue
+            if not lesson_held_on(lesson, day):
+                continue
+            defaults = _default_teachers_prefetched(lesson)
+            default_ids = {member.id for member in defaults}
+            is_default = instructor.id in default_ids
+            staff = staff_by_key.get((lesson.id, day))
+            is_canceled = (lesson.id, day) in canceled
+            if staff is not None:
+                cover_ids = {member.id for member in staff}
+                is_cover = instructor.id in cover_ids
+                replaced_away = is_default and not is_cover
+            else:
+                is_cover = False
+                replaced_away = False
+            # Show if default teacher (even when canceled/covered) or covering.
+            if not is_default and not is_cover:
+                continue
+            if is_canceled:
+                kind = "canceled"
+            elif replaced_away:
+                kind = "replaced"
+            elif is_cover and not is_default:
+                kind = "covering"
+            else:
+                kind = "usual"
+            entries.append({
+                "lesson_id": lesson.id,
+                "title": lesson.title,
+                "date": day.isoformat(),
+                "weekday": day.weekday(),
+                "start_time": lesson.start_time.strftime("%H:%M"),
+                "end_time": lesson.end_time.strftime("%H:%M"),
+                "kind": kind,
+                "teachers": [
+                    {"id": member.id, "full_name": member.full_name}
+                    for member in (
+                        staff if staff is not None else defaults
+                    )
+                ],
+            })
+        day = day.fromordinal(day.toordinal() + 1)
+
+    entries.sort(key=lambda row: (row["date"], row["start_time"], row["lesson_id"]))
+    return {
+        "week_start": week_start.isoformat(),
+        "week_end": week_end.isoformat(),
+        "instructor_id": instructor.id,
+        "instructor_name": instructor.full_name,
+        "entries": entries,
     }
 
 

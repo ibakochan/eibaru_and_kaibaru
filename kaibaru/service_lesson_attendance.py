@@ -352,8 +352,23 @@ def absence_history(member):
             "lessons": _expected_on(expected, row.date) if whole_day else [],
             "reason": row.reason,
         })
+    attended = Participation.objects.filter(member=member).count()
+    lesson_absences = sum(month["lesson_absences"] for month in months)
+    whole_days = sum(month["whole_days"] for month in months)
+    # Whole-day absences count once per expected lesson that day.
+    absence_slots = lesson_absences
+    for row in rows:
+        if row.lesson_id is None:
+            absence_slots += len(_expected_on(expected, row.date)) or 1
+    tracked = attended + absence_slots
     return {
-        "lesson_absences": sum(month["lesson_absences"] for month in months),
-        "whole_days": sum(month["whole_days"] for month in months),
+        "lesson_absences": lesson_absences,
+        "whole_days": whole_days,
+        "attended": attended,
+        "absence_slots": absence_slots,
+        "tracked": tracked,
+        "absence_percent": (
+            round(100.0 * absence_slots / tracked, 1) if tracked else 0.0
+        ),
         "months": months,
     }
