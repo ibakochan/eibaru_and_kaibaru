@@ -1869,6 +1869,17 @@ def stripe_connected_webhook(request):
             )
             return HttpResponse(status=409)
 
+    elif event["type"] == "account.updated":
+        from .service_connected_account import record_connected_account_update
+
+        account = event["data"]["object"]
+        platform_sub = record_connected_account_update(account)
+        if platform_sub:
+            logger.info(
+                "[CONNECTED WEBHOOK] Updated Stripe onboarding for user %s",
+                platform_sub.user_id,
+            )
+
     return webhook_ok(event_record)
 
 # ---------------------------
