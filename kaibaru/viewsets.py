@@ -2486,13 +2486,27 @@ class ReservationViewSet(viewsets.ReadOnlyModelViewSet):
             Club.objects
             .filter(
                 id=club_id,
-                owner=request.user,
                 is_deleted=False,
             )
             .first()
         )
 
         if not club:
+            return Response(
+                {
+                    "detail":
+                        "クラブが見つかりません。"
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        staff_member = (
+            Member.objects.filter(club=club)
+            .filter(Q(is_instructor=True) | Q(is_manager=True))
+            .filter(Q(user=request.user) | Q(owner=request.user))
+            .first()
+        )
+        if club.owner_id != request.user.id and not staff_member:
             return Response(
                 {
                     "detail":
@@ -2521,14 +2535,11 @@ class ReservationViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
     # =========================================================
-    # INSTRUCTOR RESERVATIONS
+    # STAFF RESERVATIONS (legacy instructor path)
     #
-    # Only reservations for lessons taught by the requesting
-    # instructor.
-    #
-    # Instructor check:
-    #
-    # request.user == reservation.lesson.instructor.user
+    # All upcoming club lesson reservations for any instructor
+    # or manager. Teachers are not limited to lessons they are
+    # assigned to — many clubs do not assign teachers.
     #
     # GET:
     # /api/reservations/instructor/<club_id>/
@@ -2571,28 +2582,13 @@ class ReservationViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # -----------------------------------------------------
-        # Make sure the requesting user is actually an
-        # instructor belonging to this club.
-        #
-        # We use the same relationship you described:
-        #
-        # request.user == reservation.lesson.instructor.user
-        # -----------------------------------------------------
-
-        instructor_member = (
-            Member.objects
-            .filter(
-                club=club,
-                is_instructor=True,
-            )
-            .filter(
-                Q(user=request.user) | Q(owner=request.user)
-            )
+        staff_member = (
+            Member.objects.filter(club=club)
+            .filter(Q(is_instructor=True) | Q(is_manager=True))
+            .filter(Q(user=request.user) | Q(owner=request.user))
             .first()
         )
-
-        if not instructor_member:
+        if club.owner_id != request.user.id and not staff_member:
             return Response(
                 {
                     "detail":
