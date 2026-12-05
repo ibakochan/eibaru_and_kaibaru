@@ -283,8 +283,9 @@ def owner_cash_flags(reservation, user, *, now=None):
 
     Floor staff (owner, any instructor, any manager) can mark received,
     no-show, or cancel unpaid cash. History editors (owner, manager) can
-    unmark received, clear no-show, cancel a paid booking, or restore a
-    canceled cash booking to received — current month only.
+    switch current-month cash between received and canceled, or clear
+    no-show. Paid is never unmarked back to unpaid (that would return
+    the booking to the lesson floor).
     """
     flags = {
         "can_mark_paid": False,
@@ -326,9 +327,9 @@ def owner_cash_flags(reservation, user, *, now=None):
         return flags
 
     if reservation.paid_at is not None:
-        # History editors: undo received, or cancel (also clears paid_at).
+        # History editors: paid ↔ canceled only. Do not unmark to unpaid
+        # (that would put the booking back on the lesson floor).
         if history and not reservation.platform_fee_applied:
-            flags["can_unmark_paid"] = True
             flags["can_cancel"] = True
         return flags
 
