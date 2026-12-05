@@ -306,6 +306,8 @@ def owner_cash_flags(reservation, user, *, now=None):
         return flags
 
     if reservation.paid_at is not None:
+        # Undo paid any time until the platform fee locks it.
+        # Paid → canceled only inside the visit's calendar month.
         if history and not reservation.platform_fee_applied:
             flags["can_unmark_paid"] = True
         if history and not cash_month_is_closed(reservation):
@@ -373,9 +375,17 @@ def apply_cash_action(*, kind, reservation_id, action, user):
 
         if action == ACTION_PAID and cash_month_is_closed(reservation):
             raise CashReservationError(CLOSED_MONTH_MESSAGE)
+        # History corrections (undo paid / clear no-show) must work after
+        # the visit day. Cancel of an already-paid row is gated below.
         if (
             cash_date_is_past(reservation)
-            and action not in (ACTION_CANCEL, ACTION_PAID)
+            and action
+            not in (
+                ACTION_CANCEL,
+                ACTION_PAID,
+                ACTION_UNPAID,
+                ACTION_CLEAR_NO_SHOW,
+            )
         ):
             raise CashReservationError(PAST_DATE_MESSAGE)
 
