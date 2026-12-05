@@ -5403,7 +5403,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         except (TypeError, ValueError):
             days = 30
         days = max(1, min(days, 90))
-        return Response({"cancels": list_upcoming_cancels(club, days=days)})
+        return Response(list_upcoming_cancels(club, days=days))
 
     @action(
         detail=False,

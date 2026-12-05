@@ -536,10 +536,17 @@ def list_lesson_date_overrides(lesson, *, from_day=None):
 
 
 def list_upcoming_cancels(club, *, days=30):
-    """Canceled lesson dates from today through days ahead (inclusive)."""
+    """Canceled lesson dates from today through days ahead (inclusive).
+
+    Groups by date. ``full_day`` is true when every scheduled lesson that day
+    is canceled. ``shared_note`` is set when full_day and every cancel note
+    matches exactly (including empty).
+    """
+    from .service_lesson_inactive import lesson_held_on
+
     today = timezone.localdate()
     end = today.fromordinal(today.toordinal() + max(0, int(days)))
-    rows = (
+    rows = list(
         LessonDateCancel.objects.filter(
             lesson__club=club,
             lesson__section_id__isnull=False,
@@ -549,7 +556,7 @@ def list_upcoming_cancels(club, *, days=30):
         .select_related("lesson")
         .order_by("date", "lesson__start_time", "lesson_id")
     )
-    return [
+    cancels = [
         {
             "lesson_id": row.lesson_id,
             "lesson_title": row.lesson.title,
@@ -560,6 +567,54 @@ def list_upcoming_cancels(club, *, days=30):
         }
         for row in rows
     ]
+    if not rows:
+        return {"cancels": [], "groups": []}
+
+    lessons = list(
+        Lesson.objects.filter(club=club, section_id__isnull=False)
+    )
+    by_date = {}
+    for row in rows:
+        by_date.setdefault(row.date, []).append(row)
+
+    groups = []
+    for day in sorted(by_date.keys()):
+        canceled_rows = by_date[day]
+        canceled_ids = {row.lesson_id for row in canceled_rows}
+        scheduled_ids = set()
+        for lesson in lessons:
+            occurs_on = getattr(lesson, "occurs_on", None)
+            if occurs_on is not None:
+                if occurs_on != day:
+                    continue
+            elif day.weekday() != int(lesson.weekday):
+                continue
+            if not lesson_held_on(lesson, day):
+                continue
+            scheduled_ids.add(lesson.id)
+        full_day = bool(scheduled_ids) and scheduled_ids <= canceled_ids
+        notes = [row.note or "" for row in canceled_rows]
+        shared_note = notes[0] if full_day and notes and all(
+            note == notes[0] for note in notes
+        ) else None
+        groups.append({
+            "date": day.isoformat(),
+            "full_day": full_day,
+            "shared_note": shared_note,
+            "scheduled_count": len(scheduled_ids),
+            "lessons": [
+                {
+                    "lesson_id": row.lesson_id,
+                    "lesson_title": row.lesson.title,
+                    "date": day.isoformat(),
+                    "start_time": row.lesson.start_time.strftime("%H:%M"),
+                    "end_time": row.lesson.end_time.strftime("%H:%M"),
+                    "note": row.note or "",
+                }
+                for row in canceled_rows
+            ],
+        })
+    return {"cancels": cancels, "groups": groups}
 
 
 def instructor_week_entries(club, instructor, week_start: date):
