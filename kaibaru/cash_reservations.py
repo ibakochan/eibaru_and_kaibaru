@@ -203,8 +203,31 @@ def _is_owner(reservation, user):
     return _authenticated(user) and reservation.club.owner_id == user.id
 
 
+def _club_member_for_user(user, club, *, instructors_only=False, managers_only=False):
+    from django.db.models import Q
+
+    from .models import Member
+
+    if not _authenticated(user):
+        return None
+    qs = Member.objects.filter(club=club).filter(Q(user=user) | Q(owner=user))
+    if instructors_only:
+        qs = qs.filter(is_instructor=True)
+    if managers_only:
+        qs = qs.filter(is_manager=True)
+    return qs.order_by("id").first()
+
+
+def _is_manager(user, club):
+    return _club_member_for_user(user, club, managers_only=True) is not None
+
+
+def _is_instructor(user, club):
+    return _club_member_for_user(user, club, instructors_only=True) is not None
+
+
 def _manages_cash(reservation, user):
-    """Owner for lessons. Owner or an events manager for events."""
+    """Owner, or events manager for events, or any manager for lessons."""
     if not _authenticated(user):
         return False
     if reservation.club.owner_id == user.id:
@@ -212,48 +235,32 @@ def _manages_cash(reservation, user):
     if isinstance(reservation, EventReservation):
         from .manager_permissions import has_permission
 
-        return has_permission(user, reservation.club, "events")
-    return False
-
-
-def _instructor_member(user, club):
-    from django.db.models import Q
-
-    from .models import Member
-
-    if not _authenticated(user):
-        return None
-    return (
-        Member.objects.filter(club=club, is_instructor=True)
-        .filter(Q(user=user) | Q(owner=user))
-        .order_by("id")
-        .first()
-    )
-
-
-def _teaches_lesson(user, reservation):
-    """True when this instructor is scheduled for that lesson on that date."""
-    if isinstance(reservation, EventReservation):
-        return False
-    member = _instructor_member(user, reservation.club)
-    if member is None or reservation.lesson_id is None:
-        return False
-    from .models import LessonDateStaff
-
-    staff = (
-        LessonDateStaff.objects.filter(
-            lesson_id=reservation.lesson_id,
-            date=reservation.reservation_date,
+        return has_permission(user, reservation.club, "events") or _is_manager(
+            user, reservation.club
         )
-        .prefetch_related("members")
-        .first()
-    )
-    if staff is not None:
-        return staff.members.filter(instructor_id=member.id).exists()
-    lesson = reservation.lesson
-    if lesson.lesson_instructors.filter(instructor_id=member.id).exists():
+    return _is_manager(user, reservation.club)
+
+
+def _lesson_floor_staff(reservation, user):
+    """Owner, any club instructor, or any manager may handle lesson cash on the floor."""
+    if not _authenticated(user):
+        return False
+    if reservation.club.owner_id == user.id:
         return True
-    return lesson.instructor_id == member.id
+    if isinstance(reservation, EventReservation):
+        return _manages_cash(reservation, user)
+    return _is_instructor(user, reservation.club) or _is_manager(
+        user, reservation.club
+    )
+
+
+def _history_editor(reservation, user):
+    """Owner or manager: paid/canceled list and corrections there."""
+    if not _authenticated(user):
+        return False
+    if reservation.club.owner_id == user.id:
+        return True
+    return _is_manager(user, reservation.club)
 
 
 def _live_cash_row(reservation):
@@ -266,12 +273,16 @@ def _live_cash_row(reservation):
     )
 
 
-def owner_cash_flags(reservation, user, *, now=None):
-    """Cash buttons for the owner, an events manager, or the lesson's instructor.
+CLOSED_MONTH_EDIT_MESSAGE = "前の月の予約は変更できません。"
 
-    A previous date locks received, no-show, and restore. Cancel stays open.
-    The instructor can cancel or mark a no-show on a lesson they teach.
-    Only the owner marks cash received.
+
+def owner_cash_flags(reservation, user, *, now=None):
+    """Cash buttons for floor staff and history editors.
+
+    Floor staff (owner, any instructor, any manager) can mark received,
+    no-show, or cancel unpaid cash. History editors (owner, manager) can
+    unmark received, clear no-show, and cancel a paid booking in the
+    current month only.
     """
     flags = {
         "can_mark_paid": False,
@@ -284,42 +295,34 @@ def owner_cash_flags(reservation, user, *, now=None):
     if not _live_cash_row(reservation):
         return flags
 
-    owner = _manages_cash(reservation, user)
-    instructor = (
-        not owner
-        and not isinstance(reservation, EventReservation)
-        and _teaches_lesson(user, reservation)
-    )
-    if not owner and not instructor:
-        return flags
-
-    if cash_date_is_past(reservation):
-        if not reservation.no_show:
-            flags["can_cancel"] = True
-        if (
-            owner
-            and not reservation.no_show
-            and reservation.paid_at is None
-            and not cash_month_is_closed(reservation)
-        ):
-            flags["can_mark_paid"] = True
+    floor = _lesson_floor_staff(reservation, user)
+    history = _history_editor(reservation, user)
+    if not floor and not history:
         return flags
 
     if reservation.no_show:
-        if owner:
+        if history:
             flags["can_clear_no_show"] = True
         return flags
 
     if reservation.paid_at is not None:
-        if owner:
-            flags["can_unmark_paid"] = not reservation.platform_fee_applied
-        flags["can_cancel"] = True
+        if history and not reservation.platform_fee_applied:
+            flags["can_unmark_paid"] = True
+        if history and not cash_month_is_closed(reservation):
+            flags["can_cancel"] = True
+        return flags
+
+    if not floor:
         return flags
 
     flags["can_cancel"] = True
+    if cash_date_is_past(reservation):
+        if not cash_month_is_closed(reservation):
+            flags["can_mark_paid"] = True
+        return flags
+
     flags["can_mark_no_show"] = has_started(reservation, now=now)
-    if owner:
-        flags["can_mark_paid"] = True
+    flags["can_mark_paid"] = True
     return flags
 
 
@@ -340,26 +343,22 @@ def cancel_blocked_message(reservation):
     return None
 
 
-def _load_locked(kind, reservation_id):
+def _load_reservation(kind, reservation_id, *, for_update=False):
     if kind == KIND_EVENT:
-        return (
-            EventReservation.objects
-            .select_for_update()
-            .select_related("club", "event")
-            .filter(id=reservation_id, is_deleted=False)
-            .first()
+        qs = EventReservation.objects.select_related("club", "event").filter(
+            id=reservation_id, is_deleted=False
         )
-    return (
-        Reservation.objects
-        .select_for_update()
-        .select_related("club", "lesson")
-        .filter(id=reservation_id, is_deleted=False)
-        .first()
-    )
+    else:
+        qs = Reservation.objects.select_related("club", "lesson").filter(
+            id=reservation_id, is_deleted=False
+        )
+    if for_update:
+        qs = qs.select_for_update()
+    return qs.first()
 
 
 def apply_cash_action(*, kind, reservation_id, action, user):
-    """Run one owner action on a cash reservation and return its new state."""
+    """Run a cash reservation action and return its new state."""
     if action not in ACTIONS:
         raise CashReservationError("この操作は利用できません。", 404)
 
@@ -367,7 +366,7 @@ def apply_cash_action(*, kind, reservation_id, action, user):
         raise CashReservationError("ログインが必要です。", 401)
 
     with transaction.atomic():
-        reservation = _load_locked(kind, reservation_id)
+        reservation = _load_reservation(kind, reservation_id, for_update=True)
 
         if reservation is None:
             raise CashReservationError("予約が見つかりません。", 404)
@@ -379,23 +378,6 @@ def apply_cash_action(*, kind, reservation_id, action, user):
             and action not in (ACTION_CANCEL, ACTION_PAID)
         ):
             raise CashReservationError(PAST_DATE_MESSAGE)
-
-        owner = _manages_cash(reservation, user)
-        instructor = (
-            not owner
-            and kind == KIND_LESSON
-            and _teaches_lesson(user, reservation)
-        )
-        if not owner and not instructor:
-            raise CashReservationError(
-                "操作できるのはクラブのオーナーだけです。",
-                403,
-            )
-        if instructor and action not in (ACTION_CANCEL, ACTION_NO_SHOW):
-            raise CashReservationError(
-                "受領の記録はクラブのオーナーが行います。",
-                403,
-            )
 
         if not is_cash_reservation(reservation):
             raise CashReservationError("現地払いの予約ではありません。")
@@ -409,9 +391,34 @@ def apply_cash_action(*, kind, reservation_id, action, user):
         if reservation.status != "paid":
             raise CashReservationError("確定した予約ではありません。")
 
+        floor = _lesson_floor_staff(reservation, user)
+        history = _history_editor(reservation, user)
+        if action in (ACTION_UNPAID, ACTION_CLEAR_NO_SHOW):
+            if not history:
+                raise CashReservationError(
+                    "この操作はオーナーか管理人が行います。",
+                    403,
+                )
+        elif action == ACTION_CANCEL and reservation.paid_at is not None:
+            if not history:
+                raise CashReservationError(
+                    "受領済みの予約は、受領・キャンセル一覧からオーナーか管理人が変更します。",
+                    403,
+                )
+            if cash_month_is_closed(reservation):
+                raise CashReservationError(CLOSED_MONTH_EDIT_MESSAGE)
+        elif action in (ACTION_PAID, ACTION_NO_SHOW, ACTION_CANCEL):
+            if not floor:
+                raise CashReservationError(
+                    "操作できるのはオーナー、管理人、指導者です。",
+                    403,
+                )
+        else:
+            raise CashReservationError("この操作は利用できません。", 404)
+
         _run_action(reservation, action)
 
-    reservation = _load_locked(kind, reservation_id)
+    reservation = _load_reservation(kind, reservation_id, for_update=False)
     return payload_for(reservation, user)
 
 

@@ -680,10 +680,10 @@ def club_reservation_months(request):
     club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
     if club is None:
         return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
-    if club.owner_id != request.user.id:
-        return JsonResponse({"detail": "許可なし"}, status=403)
-    from .service_lesson_board import reservation_months
+    from .service_lesson_board import can_view_reservation_history, reservation_months
 
+    if not can_view_reservation_history(request.user, club):
+        return JsonResponse({"detail": "許可なし"}, status=403)
     return JsonResponse(reservation_months(club))
 
 
@@ -692,16 +692,16 @@ def club_reservation_month(request):
     club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
     if club is None:
         return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
-    if club.owner_id != request.user.id:
+    from .service_lesson_board import can_view_reservation_history, reservation_month
+
+    if not can_view_reservation_history(request.user, club):
         return JsonResponse({"detail": "許可なし"}, status=403)
     try:
         year = int(request.GET.get("year"))
         month = int(request.GET.get("month"))
     except (TypeError, ValueError):
         return JsonResponse({"detail": "月を指定してください。"}, status=400)
-    from .service_lesson_board import reservation_month
-
-    return JsonResponse(reservation_month(club, year, month))
+    return JsonResponse(reservation_month(club, year, month, user=request.user))
 
 
 @login_required

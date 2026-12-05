@@ -20,9 +20,20 @@ def can_view_lesson_board(user, club):
 
     if has_permission(user, club, "lessons"):
         return True
-    return Member.objects.filter(club=club, is_instructor=True).filter(
-        Q(user=user) | Q(owner=user)
-    ).exists()
+    return Member.objects.filter(club=club).filter(
+        Q(is_instructor=True) | Q(is_manager=True)
+    ).filter(Q(user=user) | Q(owner=user)).exists()
+
+
+def can_view_reservation_history(user, club):
+    """Owner or any manager can open the paid/canceled list."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if club.owner_id == user.id:
+        return True
+    return Member.objects.filter(
+        club=club, is_manager=True
+    ).filter(Q(user=user) | Q(owner=user)).exists()
 
 
 def reservation_state(reservation):
@@ -35,9 +46,9 @@ def reservation_state(reservation):
     return "open"
 
 
-def _reservation_row(reservation):
+def _reservation_row(reservation, user=None):
     lesson = reservation.lesson
-    return {
+    row = {
         "id": reservation.id,
         "date": reservation.reservation_date.isoformat(),
         "full_name": reservation.full_name or "",
@@ -47,10 +58,19 @@ def _reservation_row(reservation):
         "payment_method": reservation.payment_method or "",
         "state": reservation_state(reservation),
     }
+    if user is not None:
+        from .cash_reservations import cash_state, owner_cash_flags
+
+        row["cash_status"] = cash_state(reservation)
+        row.update(owner_cash_flags(reservation, user))
+    return row
 
 
 def lesson_upcoming(lesson):
-    """Reservations and absences from today forward, grouped by date."""
+    """Open reservations and absences from today forward, grouped by date.
+
+    Paid, canceled, and no-show bookings belong in reservation history.
+    """
     today = timezone.localdate()
     reservations = (
         Reservation.objects.filter(
@@ -58,7 +78,11 @@ def lesson_upcoming(lesson):
             is_deleted=False,
             status="paid",
             reservation_date__gte=today,
+            canceled=False,
+            no_show=False,
+            paid_at__isnull=True,
         )
+        .exclude(payment_method="stripe")
         .select_related("lesson")
         .order_by("reservation_date", "id")
     )
@@ -82,6 +106,8 @@ def lesson_upcoming(lesson):
         return row
 
     for reservation in reservations:
+        if reservation_state(reservation) != "open":
+            continue
         bucket(reservation.reservation_date)["reservations"].append(
             _reservation_row(reservation)
         )
@@ -112,7 +138,7 @@ def reservation_months(club):
     }
 
 
-def reservation_month(club, year, month):
+def reservation_month(club, year, month, user=None):
     rows = (
         Reservation.objects.filter(
             club=club,
@@ -121,10 +147,16 @@ def reservation_month(club, year, month):
             reservation_date__year=year,
             reservation_date__month=month,
         )
-        .select_related("lesson")
+        .select_related("lesson", "club")
         .order_by("reservation_date", "id")
     )
-    return {"reservations": [_reservation_row(row) for row in rows]}
+    return {
+        "reservations": [_reservation_row(row, user=user) for row in rows],
+        "is_current_month": (
+            timezone.localdate().year == int(year)
+            and timezone.localdate().month == int(month)
+        ),
+    }
 
 
 def absence_months(club):
