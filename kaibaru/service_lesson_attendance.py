@@ -265,7 +265,7 @@ def cancel_club_day(club, day, note=""):
         LessonDateCancel.objects.update_or_create(
             lesson=lesson,
             date=day,
-            defaults={"note": (note or "終日休講")[:200]},
+            defaults={"note": (note or "")[:200]},
         )
         LessonDateStaff.objects.filter(lesson=lesson, date=day).delete()
         count += 1
