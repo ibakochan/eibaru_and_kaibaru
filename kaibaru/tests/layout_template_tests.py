@@ -522,6 +522,55 @@ class CreateTrialTemplateTests(TestCase):
         self.assertEqual(lesson.section_id, 7)
         self.assertEqual(lesson.title, "朝のクラス")
 
+    def test_apply_template_keeps_every_schedule_with_its_lessons(self):
+        created = self.client.post(
+            self.URL,
+            {"subdomain": "tplmulti", "template": "yoga", "terms_accepted": True},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.content)
+        club = Club.objects.get(subdomain="tplmulti")
+        page = json.loads(club.page_content)
+        first_old = 6
+        extra_id = page["next_section_id"]
+        page["sections"][str(extra_id)] = {
+            "id": extra_id,
+            "order": 99,
+            "type": "schedule",
+            "slug": "kids-schedule",
+            "title": "キッズ",
+        }
+        page["next_section_id"] = extra_id + 1
+        club.page_content = json.dumps(page)
+        club.save(update_fields=["page_content"])
+        main = Lesson.objects.create(
+            club=club, section_id=first_old, title="朝",
+            weekday=0, start_time=time(9, 0), end_time=time(10, 0),
+        )
+        kids = Lesson.objects.create(
+            club=club, section_id=extra_id, title="キッズ",
+            weekday=0, start_time=time(9, 0), end_time=time(10, 0),
+        )
+
+        response = self.client.post(
+            f"/api/clubs/{club.id}/apply-template/",
+            {"template": "swimming"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        club.refresh_from_db()
+        main.refresh_from_db()
+        kids.refresh_from_db()
+        sections = json.loads(club.page_content)["sections"]
+        schedules = {
+            s["id"]: s for s in sections.values() if s["type"] == "schedule"
+        }
+        self.assertEqual(len(schedules), 2)
+        self.assertEqual(main.section_id, 7)
+        self.assertIn(kids.section_id, schedules)
+        self.assertNotEqual(kids.section_id, main.section_id)
+        self.assertEqual(schedules[kids.section_id]["title"], "キッズ")
+
     def test_create_with_hero_choice(self):
         for hero, expected in (
             ("slideshow", ["header", "slideshow"]),

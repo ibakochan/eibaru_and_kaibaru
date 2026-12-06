@@ -172,6 +172,104 @@ def merge_carried_sections(template_page, old_page_content):
     return page, id_remap
 
 
+def carry_schedule_sections(merged_page, old_page_content):
+    """Keep every schedule the club had when a template replaces the page.
+
+    The old schedules, in page order, take the template's schedules one for
+    one, so the first old schedule fills the template's first schedule and so
+    on. A club with more schedules than the template keeps the extra ones as
+    sections of their own, appended after the rest of the page. Returns the
+    page and a map of every old schedule id to the section that now holds it,
+    so lessons and service bookings can follow.
+    """
+    page = json.loads(json.dumps(merged_page))
+    sections = page.setdefault("sections", {})
+    old = _as_page(old_page_content) or {}
+    old_sections = old.get("sections") or {}
+    if not isinstance(old_sections, dict):
+        old_sections = {}
+
+    def by_position(section):
+        return (section.get("order") or 0, section.get("id") or 0)
+
+    old_schedules = sorted(
+        (
+            section
+            for section in old_sections.values()
+            if isinstance(section, dict)
+            and section.get("type") == "schedule"
+            and section.get("id") is not None
+        ),
+        key=by_position,
+    )
+    template_ids = [
+        int(section["id"])
+        for section in sorted(
+            (
+                section
+                for section in sections.values()
+                if isinstance(section, dict)
+                and section.get("type") == "schedule"
+                and section.get("id") is not None
+            ),
+            key=by_position,
+        )
+    ]
+
+    used_slugs = set()
+    used_ids = set()
+    orders = []
+    for section in sections.values():
+        if not isinstance(section, dict):
+            continue
+        if section.get("slug"):
+            used_slugs.add(section["slug"])
+        used_slugs.update(section.get("previous_slugs") or [])
+        if section.get("id") is not None:
+            used_ids.add(int(section["id"]))
+        orders.append(int(section.get("order") or 0))
+
+    next_order = (max(orders) if orders else 0) + 1
+    highest_id = max(used_ids or [0])
+    schedule_map = {}
+
+    for position, section in enumerate(old_schedules):
+        old_id = int(section["id"])
+        if position < len(template_ids):
+            schedule_map[old_id] = template_ids[position]
+            continue
+
+        copied = json.loads(json.dumps(section))
+        new_id = old_id
+        if new_id in used_ids:
+            new_id = highest_id + 1
+        highest_id = max(highest_id, new_id)
+        used_ids.add(new_id)
+        copied["id"] = new_id
+        copied["order"] = next_order
+        next_order += 1
+
+        slug = copied.get("slug") or ""
+        if slug and slug in used_slugs:
+            previous = list(copied.get("previous_slugs") or [])
+            if slug not in previous:
+                previous.append(slug)
+            suffix = 2
+            while f"{slug}-{suffix}" in used_slugs:
+                suffix += 1
+            copied["slug"] = f"{slug}-{suffix}"
+            copied["previous_slugs"] = previous
+        if copied.get("slug"):
+            used_slugs.add(copied["slug"])
+        used_slugs.update(copied.get("previous_slugs") or [])
+
+        sections[str(new_id)] = copied
+        schedule_map[old_id] = new_id
+
+    page["next_section_id"] = max(int(page.get("next_section_id") or 1), highest_id + 1)
+    return page, schedule_map
+
+
 HERO_BOTH = "both"
 HERO_SLIDESHOW = "slideshow"
 HERO_VIDEO = "video"

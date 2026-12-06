@@ -57,6 +57,7 @@ from .layout_templates import (
     english_template_path,
     is_template_key,
     load_page_content,
+    carry_schedule_sections,
     merge_carried_sections,
     page_content_for_club,
     scrub_sticky_nav,
@@ -7097,10 +7098,11 @@ class ClubViewSet(viewsets.ModelViewSet):
             load_page_content(template, getattr(club, "language", None) or "ja"),
             hero,
         )
-        new_schedule_ids = section_ids_of_type(template_page, "schedule")
-        old_schedule_ids = section_ids_of_type(club.page_content, "schedule")
         merged_page, event_section_remap = merge_carried_sections(
             template_page, club.page_content
+        )
+        merged_page, schedule_remap = carry_schedule_sections(
+            merged_page, club.page_content
         )
 
         from django.db import transaction
@@ -7125,33 +7127,25 @@ class ClubViewSet(viewsets.ModelViewSet):
                 Event.objects.filter(club=club, live_section_id=old_id).update(
                     live_section_id=new_id
                 )
-            if new_schedule_ids and old_schedule_ids:
-                from .service_lesson_inactive import (
-                    inactivate_lesson,
-                    overlapping_lessons,
-                )
-
-                # Lessons from every old schedule go into the first new one.
-                # Inactive lessons (no schedule) stay inactive. A lesson whose
-                # time is already taken there becomes inactive instead, so
-                # one schedule never holds two overlapping lessons.
-                target = new_schedule_ids[0]
-                for lesson in Lesson.objects.filter(
-                    club=club, section_id__in=old_schedule_ids
-                ).order_by("id"):
-                    if lesson.section_id == target:
-                        continue
-                    if overlapping_lessons(
-                        club,
-                        target,
-                        lesson.weekday,
-                        lesson.start_time,
-                        lesson.end_time,
-                    ).exists():
-                        inactivate_lesson(lesson)
-                        continue
-                    lesson.section_id = target
+            # Every schedule the club had stays a schedule, with its lessons.
+            # Each row moves once, from the id it held before, so a schedule
+            # taking over another one's old id cannot pull its rows along.
+            # Inactive lessons (no schedule) stay inactive.
+            moves = {old: new for old, new in schedule_remap.items() if old != new}
+            if moves:
+                for lesson in list(
+                    Lesson.objects.filter(club=club, section_id__in=list(moves))
+                ):
+                    lesson.section_id = moves[lesson.section_id]
                     lesson.save(update_fields=["section_id"])
+                from .models import ServiceReservation, ServiceWindow
+
+                for model in (ServiceWindow, ServiceReservation):
+                    for row in list(
+                        model.objects.filter(club=club, section_id__in=list(moves))
+                    ):
+                        row.section_id = moves[row.section_id]
+                        row.save(update_fields=["section_id"])
 
         club = self.get_queryset().get(pk=club.pk)
         serializer = self.get_serializer(club, context={"request": request})
