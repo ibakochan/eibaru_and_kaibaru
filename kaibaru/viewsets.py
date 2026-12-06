@@ -58,6 +58,7 @@ from .layout_templates import (
     is_template_key,
     load_page_content,
     carry_schedule_sections,
+    is_schedule_shape,
     merge_carried_sections,
     page_content_for_club,
     scrub_sticky_nav,
@@ -7197,6 +7198,42 @@ class ClubViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_200_OK)
     
     
+
+    @action(detail=True, methods=["patch"], url_path="schedule-shape")
+    def schedule_shape(self, request, pk=None):
+        """Set how one schedule section lays out its classes. Only the shape
+        changes; the lessons, text and colours stay as they are."""
+        club = self.get_object()
+        if not has_permission(request.user, club, "lessons"):
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+
+        section_id = request.data.get("section_id")
+        shape = request.data.get("shape")
+        if section_id in (None, "") or not is_schedule_shape(shape):
+            return Response(
+                {"detail": "section_id and a valid shape are required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            page_content = json.loads(club.page_content or "{}")
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "Invalid page_content"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        sections = page_content.get("sections") or {}
+        section = sections.get(str(section_id)) if isinstance(sections, dict) else None
+        if not isinstance(section, dict) or section.get("type") != "schedule":
+            return Response({"detail": "Schedule not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        section["shape"] = shape
+        club.page_content = json.dumps(page_content, ensure_ascii=False)
+        club.save(update_fields=["page_content"])
+
+        serializer = self.get_serializer(club, context={"request": request})
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"], url_path="finish-event")
     def finish_event(self, request, pk=None):

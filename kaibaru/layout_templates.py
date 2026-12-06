@@ -280,6 +280,23 @@ def is_hero_choice(value):
     return value in HERO_CHOICES
 
 
+# How a schedule section lays its classes out. "default" is the template's own
+# look and is what a schedule without a saved shape uses.
+SCHEDULE_SHAPE_DEFAULT = "default"
+SCHEDULE_SHAPES = (
+    SCHEDULE_SHAPE_DEFAULT,
+    "refined_grid",
+    "soft_columns",
+    "day_cards",
+    "day_tabs",
+    "compact_table",
+)
+
+
+def is_schedule_shape(value):
+    return value in SCHEDULE_SHAPES
+
+
 def apply_hero(page_content, hero):
     """Choose what opens the page: the picture slides, the video, or both.
 
