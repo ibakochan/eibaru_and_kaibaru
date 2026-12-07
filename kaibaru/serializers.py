@@ -2420,6 +2420,9 @@ class LessonSerializer(serializers.ModelSerializer):
         with transaction.atomic():
             lesson = super().create(validated_data)
             _sync_reservation_catalog(self, lesson, "lesson")
+            # A new class with no menu sent takes the club's prices now.
+            if not lesson.reservation_menu_customized:
+                lesson.freeze_club_prices()
         return lesson
 
     def validate_allowed_gender(self, value):

@@ -1457,6 +1457,28 @@ class Lesson(models.Model):
     def is_active(self):
         return self.section_id is not None
 
+    def freeze_club_prices(self):
+        """Give this class its own copy of the club's price list as it is now.
+
+        Club prices added later do not reach the class, even if it has no
+        prices of its own. Replaces the class's offers, so only call it for a
+        class that has no prices of its own.
+        """
+        LessonPriceOffer.objects.filter(lesson=self).delete()
+        club_price_ids = ReservationPrice.objects.filter(
+            club_id=self.club_id,
+            lesson__isnull=True,
+        ).values_list("id", flat=True)
+        LessonPriceOffer.objects.bulk_create(
+            [
+                LessonPriceOffer(lesson=self, price_id=price_id, addons_overridden=False)
+                for price_id in club_price_ids
+            ]
+        )
+        if not self.reservation_menu_customized:
+            self.reservation_menu_customized = True
+            self.save(update_fields=["reservation_menu_customized"])
+
     def __str__(self):
         return f"{self.club.subdomain} - {self.get_weekday_display()} {self.start_time.strftime('%H:%M')}"
 

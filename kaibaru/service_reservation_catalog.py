@@ -116,12 +116,6 @@ def _matches(price, audience):
 
 def _menu(lesson, audience, club_prices, lesson_prices, offers):
     club_prices = [price for price in club_prices if _matches(price, audience)]
-    if not lesson.reservation_menu_customized:
-        return [
-            _item(price, _sorted_addons(price.addons.all()), "club")
-            for price in club_prices
-        ]
-
     offer_by_price = {offer.price_id: offer for offer in offers}
     items = []
     for price in club_prices:
@@ -387,15 +381,15 @@ def sync_club_catalog(club, payload):
 
 
 def sync_lesson_catalog(lesson, payload):
-    customized = bool(payload.get("customized"))
-    if lesson.reservation_menu_customized != customized:
-        lesson.reservation_menu_customized = customized
-        lesson.save(update_fields=["reservation_menu_customized"])
-    if not customized:
-        LessonPriceOffer.objects.filter(lesson=lesson).delete()
+    if not payload.get("customized"):
+        # No lesson-only prices: take the club's prices as they are now.
         ReservationPrice.objects.filter(lesson=lesson).delete()
         ReservationAddon.objects.filter(lesson=lesson).delete()
+        lesson.freeze_club_prices()
         return
+    if not lesson.reservation_menu_customized:
+        lesson.reservation_menu_customized = True
+        lesson.save(update_fields=["reservation_menu_customized"])
 
     existing_addons = {
         addon.id: addon for addon in ReservationAddon.objects.filter(lesson=lesson)
