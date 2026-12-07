@@ -116,6 +116,14 @@ def _matches(price, audience):
 
 def _menu(lesson, audience, club_prices, lesson_prices, offers):
     club_prices = [price for price in club_prices if _matches(price, audience)]
+    if not lesson.reservation_menu_customized:
+        # Still follows the club list. It is frozen when the club's prices
+        # are next saved (see sync_club_catalog).
+        return [
+            _item(price, _sorted_addons(price.addons.all()), "club")
+            for price in club_prices
+        ]
+
     offer_by_price = {offer.price_id: offer for offer in offers}
     items = []
     for price in club_prices:
@@ -309,7 +317,16 @@ def sync_club_catalog(club, payload):
     addon_rows = _rows(payload, "addons")
     price_rows = _rows(payload, "prices")
 
+    from .models import Lesson
+
     with transaction.atomic():
+        # A class that still follows the club list keeps the list it has now,
+        # so prices saved below are not switched on for existing classes.
+        for lesson in Lesson.objects.filter(
+            club=club, reservation_menu_customized=False
+        ):
+            lesson.freeze_club_prices()
+
         existing_addons = {
             addon.id: addon
             for addon in ReservationAddon.objects.filter(
@@ -381,15 +398,15 @@ def sync_club_catalog(club, payload):
 
 
 def sync_lesson_catalog(lesson, payload):
-    if not payload.get("customized"):
-        # No lesson-only prices: take the club's prices as they are now.
+    customized = bool(payload.get("customized"))
+    if lesson.reservation_menu_customized != customized:
+        lesson.reservation_menu_customized = customized
+        lesson.save(update_fields=["reservation_menu_customized"])
+    if not customized:
+        LessonPriceOffer.objects.filter(lesson=lesson).delete()
         ReservationPrice.objects.filter(lesson=lesson).delete()
         ReservationAddon.objects.filter(lesson=lesson).delete()
-        lesson.freeze_club_prices()
         return
-    if not lesson.reservation_menu_customized:
-        lesson.reservation_menu_customized = True
-        lesson.save(update_fields=["reservation_menu_customized"])
 
     existing_addons = {
         addon.id: addon for addon in ReservationAddon.objects.filter(lesson=lesson)
