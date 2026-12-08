@@ -3,7 +3,7 @@ from rest_framework import viewsets, serializers, status
 from rest_framework.decorators import action
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
-from .models import TicketGrant, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubVideo, Lesson, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
+from .models import TicketGrant, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubVideo, Lesson, LessonDateCancel, LessonDateStaff, LessonDateStaffMember, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
 from .manager_permissions import has_permission
 from accounts.models import CustomUser
 from django.contrib.auth import login
@@ -4682,6 +4682,39 @@ class ClubViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return self._club_queryset(boards=False)
 
+    def _near_lesson_staff_prefetches(self):
+        from .service_instructor_sessions import NEAR_SUBSTITUTION_DAYS
+
+        start = timezone.localdate()
+        end = start + timedelta(days=NEAR_SUBSTITUTION_DAYS)
+        return [
+            Prefetch(
+                "date_staffs",
+                queryset=LessonDateStaff.objects.filter(
+                    date__gte=start,
+                    date__lte=end,
+                )
+                .prefetch_related(
+                    Prefetch(
+                        "members",
+                        queryset=LessonDateStaffMember.objects.select_related(
+                            "instructor"
+                        ).order_by("position", "id"),
+                    )
+                )
+                .order_by("date", "id"),
+                to_attr="near_date_staffs",
+            ),
+            Prefetch(
+                "date_cancels",
+                queryset=LessonDateCancel.objects.filter(
+                    date__gte=start,
+                    date__lte=end,
+                ),
+                to_attr="near_date_cancels",
+            ),
+        ]
+
     def _club_queryset(self, *, boards):
         from .service_event_read import event_draw_prefetches, event_reservation_prefetch
 
@@ -4720,6 +4753,8 @@ class ClubViewSet(viewsets.ModelViewSet):
                             Value(0),
                             output_field=IntegerField(),
                         ),
+                    ).prefetch_related(
+                        *self._near_lesson_staff_prefetches(),
                     ),
                 ),
                 "events__prices",

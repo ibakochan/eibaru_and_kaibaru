@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import Prefetch, Q, Sum
@@ -20,6 +20,70 @@ from .models import (
     TeacherInvoice,
     TeacherInvoiceLesson,
 )
+
+# Schedule cards show cover teachers instead of the defaults when the cover
+# date is today or within this many days ahead (inclusive).
+NEAR_SUBSTITUTION_DAYS = 6
+
+
+def near_lesson_substitution(lesson, *, today=None, days=NEAR_SUBSTITUTION_DAYS):
+    """Soonest cover within `days` of today, or None.
+
+    Skips dates that are also canceled. Prefetch `near_date_staffs` and
+    `near_date_cancels` on the lesson to avoid per-lesson queries.
+    """
+    start = today or timezone.localdate()
+    end = start + timedelta(days=days)
+
+    if hasattr(lesson, "near_date_cancels"):
+        canceled = {row.date for row in lesson.near_date_cancels}
+    else:
+        canceled = set(
+            LessonDateCancel.objects.filter(
+                lesson=lesson,
+                date__gte=start,
+                date__lte=end,
+            ).values_list("date", flat=True)
+        )
+
+    if hasattr(lesson, "near_date_staffs"):
+        staff_rows = list(lesson.near_date_staffs)
+    else:
+        staff_rows = list(
+            LessonDateStaff.objects.filter(
+                lesson=lesson,
+                date__gte=start,
+                date__lte=end,
+            )
+            .prefetch_related(
+                Prefetch(
+                    "members",
+                    queryset=LessonDateStaffMember.objects.select_related(
+                        "instructor"
+                    ).order_by("position", "id"),
+                )
+            )
+            .order_by("date", "id")
+        )
+
+    for row in staff_rows:
+        if row.date < start or row.date > end:
+            continue
+        if row.date in canceled:
+            continue
+        instructors = [
+            {
+                "id": member.instructor_id,
+                "full_name": member.instructor.full_name,
+            }
+            for member in row.members.all()
+            if member.instructor_id
+        ]
+        return {
+            "date": row.date.isoformat(),
+            "instructors": instructors,
+        }
+    return None
 
 
 def lesson_fee_yen(lesson):

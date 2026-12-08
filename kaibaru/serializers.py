@@ -2291,6 +2291,7 @@ class MemberSerializer(serializers.ModelSerializer):
 class LessonSerializer(serializers.ModelSerializer):
     instructor = serializers.SerializerMethodField()
     instructors = serializers.SerializerMethodField()
+    near_substitution = serializers.SerializerMethodField()
     instructor_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     instructor_ids = BlankableIdListField(
         write_only=True,
@@ -2349,6 +2350,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "club",
             "instructor",
             "instructors",
+            "near_substitution",
             "section_id",
             "instructor_id",
             "instructor_ids",
@@ -2399,6 +2401,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "reservation_menu",
             "reservation_catalog",
             "instructors",
+            "near_substitution",
             "expected_member_ids",
             "makeup_source",
         ]
@@ -2636,7 +2639,12 @@ class LessonSerializer(serializers.ModelSerializer):
         if obj.instructor_id and obj.instructor:
             return [{"id": obj.instructor.id, "full_name": obj.instructor.full_name}]
         return []
-    
+
+    def get_near_substitution(self, obj):
+        from .service_instructor_sessions import near_lesson_substitution
+
+        return near_lesson_substitution(obj)
+
     def get_total_participation(self, obj):
         annotated = getattr(obj, "annotated_total_participation", None)
         if annotated is not None:
