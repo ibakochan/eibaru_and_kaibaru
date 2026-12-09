@@ -175,6 +175,11 @@ def _worker_statement_row(worker, year, month, existing, blocked):
         "invoice_id": existing.id if existing else None,
         "stored_amount": existing.amount if existing else None,
         "paid_at": existing.paid_at.isoformat() if existing and existing.paid_at else None,
+        "paid_on": (
+            timezone.localtime(existing.paid_at).date().isoformat()
+            if existing and existing.paid_at
+            else None
+        ),
         "blocked": blocked,
     }
 
@@ -399,8 +404,21 @@ def update_worker_invoice(club, invoice_id, payload, actor=None):
         if not isinstance(note, str):
             return None, "メモの指定が正しくありません。"
         invoice.note = note
-    if "paid" in payload:
-        invoice.paid_at = timezone.now() if _paid(payload.get("paid")) else None
+    if "paid" in payload or "paid_on" in payload:
+        marking = _paid(payload.get("paid")) if "paid" in payload else bool(invoice.paid_at)
+        if not marking:
+            invoice.paid_at = None
+        else:
+            from .service_instructor_pay import paid_stamp_for_day
+
+            raw = payload.get("paid_on")
+            if raw in (None, "") and invoice.paid_at:
+                pass
+            else:
+                stamp, error = paid_stamp_for_day(raw)
+                if error:
+                    return None, error
+                invoice.paid_at = stamp
     invoice.save()
     return _invoice_payload(invoice), None
 

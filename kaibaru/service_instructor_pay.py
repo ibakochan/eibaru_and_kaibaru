@@ -1,6 +1,6 @@
 """Teacher statements. A club creates them from monthly salary plus lessons taught."""
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -10,6 +10,50 @@ from .manager_permissions import SELF_PAYMENT_MESSAGE, manages_own_money
 from .models import InstructorPay, Lesson, Member, TeacherInvoice, TeacherInvoiceLesson
 
 logger = logging.getLogger(__name__)
+
+
+def _paid_on_value(paid_at):
+    if not paid_at:
+        return None
+    return timezone.localtime(paid_at).date().isoformat()
+
+
+def paid_stamp_for_day(paid_on):
+    """Noon on the chosen calendar day, so income uses that month."""
+    if paid_on is None or (isinstance(paid_on, str) and not str(paid_on).strip()):
+        return None, "支払った日を選んでください。"
+    try:
+        day = datetime.strptime(str(paid_on)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None, "支払った日が正しくありません。"
+    tz = timezone.get_current_timezone()
+    return timezone.make_aware(datetime(day.year, day.month, day.day, 12, 0), tz), None
+
+
+def _apply_paid(invoice, payload):
+    if "paid" not in payload and "paid_on" not in payload:
+        return None
+    marking = _paid(payload.get("paid")) if "paid" in payload else bool(invoice.paid_at)
+    if not marking:
+        invoice.paid_at = None
+        return None
+    raw = payload.get("paid_on")
+    if raw in (None, ""):
+        if invoice.paid_at:
+            return None
+        return "支払った日を選んでください。"
+    stamp, error = paid_stamp_for_day(raw)
+    if error:
+        return error
+    invoice.paid_at = stamp
+    return None
+
+
+def _is_generated_invoice(invoice):
+    """A slip from the month button or the monthly salary task, not a hand entry."""
+    if invoice.instructor_pay_id:
+        return True
+    return any(line.occurrence_date for line in invoice.lessons.all())
 
 
 def previous_month(day):
@@ -119,7 +163,9 @@ def preview_club_instructor_payslips(club, year, month, actor=None):
         for row in InstructorPay.objects.filter(club=club, active=True).select_related("instructor")
     }
     existing = {}
-    for invoice in TeacherInvoice.objects.filter(club=club, year=year, month=month).select_related("instructor"):
+    for invoice in TeacherInvoice.objects.filter(
+        club=club, year=year, month=month
+    ).select_related("instructor").prefetch_related("lessons"):
         if invoice.instructor_id and invoice.instructor_id not in existing:
             existing[invoice.instructor_id] = invoice
     counts = {}
@@ -161,6 +207,8 @@ def preview_club_instructor_payslips(club, year, month, actor=None):
             "invoice_id": invoice.id if invoice else None,
             "stored_amount": invoice.amount if invoice else None,
             "paid_at": invoice.paid_at.isoformat() if invoice and invoice.paid_at else None,
+            "paid_on": _paid_on_value(invoice.paid_at) if invoice else None,
+            "generated": _is_generated_invoice(invoice) if invoice else False,
             "blocked": _self_pay_block(actor, member) if member is not None else None,
         })
     rows.sort(key=lambda row: row["name"])
@@ -261,6 +309,23 @@ def create_club_instructor_payslips(club, year, month, actor=None):
         created += 1
     fresh = preview_club_instructor_payslips(club, year, month, actor)
     fresh["created_count"] = created
+    return fresh, None
+
+
+def delete_generated_instructor_payslips(club, year, month, actor=None):
+    """Remove this month's slips so they can be created again from this screen."""
+    deleted = 0
+    invoices = TeacherInvoice.objects.filter(
+        club=club, year=year, month=month
+    ).select_related("instructor")
+    with transaction.atomic():
+        for invoice in invoices:
+            if _self_pay_block(actor, invoice.instructor):
+                continue
+            invoice.delete()
+            deleted += 1
+    fresh = preview_club_instructor_payslips(club, year, month, actor)
+    fresh["deleted_count"] = deleted
     return fresh, None
 
 
@@ -390,6 +455,7 @@ def _invoice_payload(invoice):
         "amount": invoice.amount,
         "note": invoice.note,
         "paid_at": invoice.paid_at.isoformat() if invoice.paid_at else None,
+        "paid_on": _paid_on_value(invoice.paid_at),
         "lessons": [_line_payload(line) for line in invoice.lessons.all()],
     }
 
@@ -515,6 +581,11 @@ def create_teacher_invoice(club, payload, actor=None):
     note = payload.get("note") or ""
     if not isinstance(note, str):
         return None, "メモの指定が正しくありません。"
+    paid_at = None
+    if _paid(payload.get("paid")):
+        paid_at, error = paid_stamp_for_day(payload.get("paid_on"))
+        if error:
+            return None, error
     with transaction.atomic():
         invoice = TeacherInvoice.objects.create(
             club=club,
@@ -523,7 +594,7 @@ def create_teacher_invoice(club, payload, actor=None):
             month=month,
             amount=amount,
             note=note,
-            paid_at=timezone.now() if _paid(payload.get("paid")) else None,
+            paid_at=paid_at,
         )
         _replace_lines(invoice, lines)
     invoice = TeacherInvoice.objects.prefetch_related("lessons").get(id=invoice.id)
@@ -565,8 +636,9 @@ def update_teacher_invoice(club, invoice_id, payload, actor=None):
         if not isinstance(note, str):
             return None, "メモの指定が正しくありません。"
         invoice.note = note
-    if "paid" in payload:
-        invoice.paid_at = timezone.now() if _paid(payload.get("paid")) else None
+    paid_error = _apply_paid(invoice, payload)
+    if paid_error:
+        return None, paid_error
     lines = None
     if "lessons" in payload:
         lines, error = _lesson_lines(club, payload.get("lessons"))

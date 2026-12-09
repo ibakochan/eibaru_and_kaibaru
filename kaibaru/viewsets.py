@@ -4630,6 +4630,44 @@ class LevelSystemViewSet(viewsets.ModelViewSet):
             )
         return super().destroy(request, *args, **kwargs)
 
+    @action(detail=True, methods=["post"], url_path="level-up")
+    def level_up(self, request, pk=None):
+        from .level_progress import promote_member_levels
+
+        system = self.get_object()
+        if not has_permission(request.user, system.club, "members"):
+            return Response(
+                {"detail": "許可されていません"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        member_ids = request.data.get("member_ids")
+        if not isinstance(member_ids, list) or not member_ids:
+            return Response(
+                {"detail": "会員を選んでください。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        updated = promote_member_levels(system, member_ids)
+        return Response({"levels": updated})
+
+    @action(detail=True, methods=["post"], url_path="add-level")
+    def add_level(self, request, pk=None):
+        from .level_progress import grant_member_levels
+
+        system = self.get_object()
+        if not has_permission(request.user, system.club, "members"):
+            return Response(
+                {"detail": "許可されていません"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        member_ids = request.data.get("member_ids")
+        if not isinstance(member_ids, list) or not member_ids:
+            return Response(
+                {"detail": "会員を選んでください。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        created = grant_member_levels(system, member_ids)
+        return Response({"levels": created})
+
 
 class ClubViewSet(viewsets.ModelViewSet):
     serializer_class = ClubSerializer
@@ -6858,12 +6896,13 @@ class ClubViewSet(viewsets.ModelViewSet):
 
     @action(
         detail=False,
-        methods=["get", "post"],
+        methods=["get", "post", "delete"],
         url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/instructor-payslips",
     )
     def instructor_payslips(self, request, subdomain=None):
         from .service_instructor_pay import (
             create_club_instructor_payslips,
+            delete_generated_instructor_payslips,
             preview_club_instructor_payslips,
         )
 
@@ -6875,6 +6914,13 @@ class ClubViewSet(viewsets.ModelViewSet):
             return error
         if request.method == "GET":
             return Response(preview_club_instructor_payslips(club, year, month, request.user))
+        if request.method == "DELETE":
+            payload, message = delete_generated_instructor_payslips(
+                club, year, month, request.user
+            )
+            if message:
+                return Response({"detail": message}, status=400)
+            return Response(payload)
         payload, message = create_club_instructor_payslips(club, year, month, request.user)
         if message:
             return Response({"detail": message}, status=400)

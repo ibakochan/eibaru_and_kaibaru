@@ -1,7 +1,7 @@
 import json
 from collections import defaultdict
 
-from .models import JoinRequestLevel, LevelSystem, MemberLevel
+from .models import JoinRequestLevel, LevelSystem, Member, MemberLevel
 
 
 def as_dict(value):
@@ -104,6 +104,91 @@ def member_level_data(row):
 def member_levels_data(member):
     rows = member.levels.select_related("level_system").all()
     return [member_level_data(row) for row in rows]
+
+
+def named_rank_numbers(system):
+    ranks = []
+    for key, name in as_dict(system.level_names).items():
+        try:
+            level = int(key)
+        except (TypeError, ValueError):
+            continue
+        if level < 1 or not str(name or "").strip():
+            continue
+        ranks.append(level)
+    return sorted(set(ranks))
+
+
+def promote_member_levels(system, member_ids):
+    """Move each selected member to the next named rank. Max rank is left as it is."""
+    ranks = named_rank_numbers(system)
+    if len(ranks) < 2:
+        return []
+    named = set(ranks)
+    wanted = []
+    for raw in member_ids or []:
+        try:
+            wanted.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    if not wanted:
+        return []
+    updated = []
+    rows = (
+        MemberLevel.objects.filter(
+            level_system=system,
+            member_id__in=wanted,
+            member__club_id=system.club_id,
+        )
+        .select_related("member", "level_system")
+    )
+    for row in rows:
+        if row.level not in named:
+            continue
+        higher = [rank for rank in ranks if rank > row.level]
+        if not higher:
+            continue
+        row.level = higher[0]
+        row.save(update_fields=["level"])
+        payload = member_level_data(row)
+        payload["member_id"] = row.member_id
+        updated.append(payload)
+    return updated
+
+
+def grant_member_levels(system, member_ids):
+    """Give selected members this level type at its first named rank."""
+    ranks = named_rank_numbers(system)
+    if not ranks:
+        return []
+    wanted = []
+    for raw in member_ids or []:
+        try:
+            wanted.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    if not wanted:
+        return []
+    already = set(
+        MemberLevel.objects.filter(
+            level_system=system,
+            member_id__in=wanted,
+        ).values_list("member_id", flat=True)
+    )
+    created = []
+    members = Member.objects.filter(club_id=system.club_id, id__in=wanted).exclude(id__in=already)
+    for member in members:
+        row = MemberLevel.objects.create(
+            member=member,
+            level_system=system,
+            level=ranks[0],
+            level_counts={},
+            manual_level_counts={},
+        )
+        payload = member_level_data(row)
+        payload["member_id"] = member.id
+        created.append(payload)
+    return created
 
 
 def _level_items(raw):
