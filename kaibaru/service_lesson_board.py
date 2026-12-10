@@ -71,52 +71,28 @@ def _reservation_row(reservation, user=None):
 
 
 def lesson_upcoming(lesson):
-    """Open unpaid reservations and absences from today forward, grouped by date.
+    """Absences from today forward, grouped by date.
 
-    Paid, canceled, and no-show bookings belong in reservation history.
+    Open bookings are already listed on the lesson modal for the owner,
+    managers, and teachers.
     """
     today = timezone.localdate()
-    reservations = (
-        Reservation.objects.filter(
-            lesson=lesson,
-            is_deleted=False,
-            status="paid",
-            reservation_date__gte=today,
-            canceled=False,
-            no_show=False,
-            paid_at__isnull=True,
-        )
-        .exclude(payment_method="stripe")
-        .select_related("lesson")
-        .order_by("reservation_date", "id")
+    if not lesson.expected_members.exists():
+        return {"dates": []}
+    absences = (
+        LessonAbsence.objects.filter(date__gte=today)
+        .filter(models_absence_q(lesson))
+        .select_related("member")
+        .order_by("date", "id")
     )
-    has_expected = lesson.expected_members.exists()
-    absences = []
-    if has_expected:
-        absences = (
-            LessonAbsence.objects.filter(date__gte=today)
-            .filter(models_absence_q(lesson))
-            .select_related("member", "lesson")
-            .order_by("date", "id")
-        )
     by_date = {}
-
-    def bucket(day):
-        key = day.isoformat()
+    for absence in absences:
+        key = absence.date.isoformat()
         row = by_date.get(key)
         if row is None:
-            row = {"date": key, "reservations": [], "absences": []}
+            row = {"date": key, "absences": []}
             by_date[key] = row
-        return row
-
-    for reservation in reservations:
-        if reservation_state(reservation) != "open":
-            continue
-        bucket(reservation.reservation_date)["reservations"].append(
-            _reservation_row(reservation)
-        )
-    for absence in absences:
-        bucket(absence.date)["absences"].append({
+        row["absences"].append({
             "id": absence.id,
             "full_name": absence.member.full_name if absence.member_id else "",
             "whole_day": absence.lesson_id is None,
