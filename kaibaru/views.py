@@ -429,7 +429,7 @@ def attendance_qr_status(request):
                     "end_time": lesson.end_time.strftime("%H:%M"),
                 })
     return JsonResponse({
-        "club_name": club.name,
+        "club_name": club.title or club.subdomain or "",
         "enabled": True,
         "logged_in": request.user.is_authenticated,
         "lessons": lessons,
