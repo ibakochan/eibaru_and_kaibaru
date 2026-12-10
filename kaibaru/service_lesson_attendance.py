@@ -276,15 +276,26 @@ def uncancel_club_day(club, day):
     return LessonDateCancel.objects.filter(lesson__club=club, date=day).delete()[0]
 
 
+def _lesson_meets_day(lesson, day):
+    if lesson.section_id is None:
+        return False
+    if lesson.occurs_on:
+        return lesson.occurs_on == day
+    return lesson.weekday == day.weekday()
+
+
 def save_absences(*, member, dates, lesson, reason):
     reason = (reason or "").strip()
     if len(reason) > 500:
         raise ValueError("理由は500文字以内で入力してください。")
     today = timezone.localdate()
+    expected = list(member.expected_lessons.all()) if lesson is None else []
     created = []
     for day in dates:
         if day < today:
             raise ValueError("過去の日は欠席にできません。")
+        if lesson is None and not any(_lesson_meets_day(row, day) for row in expected):
+            raise ValueError("その日に来る予定のレッスンはありません。")
         if lesson is not None:
             if lesson.occurs_on and lesson.occurs_on != day:
                 raise ValueError("そのレッスンはその日にはありません。")

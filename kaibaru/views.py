@@ -504,20 +504,35 @@ def my_lesson_schedule(request):
     club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
     if club is None:
         return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
+    from datetime import timedelta
+
+    from .models import LessonDateCancel
+
     today = timezone.localdate()
+    horizon = today + timedelta(days=370)
     members = []
     for member in _account_members(request.user, club).prefetch_related("expected_lessons", "lesson_absences"):
-        lessons = []
-        for lesson in member.expected_lessons.filter(
-            section_id__isnull=False
-        ).order_by("weekday", "start_time"):
-            lessons.append({
+        lessons = list(
+            member.expected_lessons.filter(section_id__isnull=False).order_by("weekday", "start_time")
+        )
+        canceled = {}
+        if lessons:
+            for lesson_id, day in LessonDateCancel.objects.filter(
+                lesson__in=lessons,
+                date__gte=today,
+                date__lte=horizon,
+            ).values_list("lesson_id", "date"):
+                canceled.setdefault(lesson_id, []).append(day.isoformat())
+        lesson_rows = []
+        for lesson in lessons:
+            lesson_rows.append({
                 "id": lesson.id,
                 "title": lesson.title,
                 "weekday": lesson.weekday,
                 "start_time": lesson.start_time.strftime("%H:%M"),
                 "end_time": lesson.end_time.strftime("%H:%M"),
                 "occurs_on": lesson.occurs_on.isoformat() if lesson.occurs_on else None,
+                "canceled_dates": canceled.get(lesson.id, []),
             })
         absences = [
             {
@@ -532,7 +547,7 @@ def my_lesson_schedule(request):
             members.append({
                 "id": member.id,
                 "full_name": member.full_name,
-                "lessons": lessons,
+                "lessons": lesson_rows,
                 "absences": absences,
             })
     return JsonResponse({"members": members})
