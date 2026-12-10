@@ -228,6 +228,50 @@ def _is_instructor(user, club):
     return _club_member_for_user(user, club, instructors_only=True) is not None
 
 
+HOUSEHOLD_PAID_MESSAGE = (
+    "自分のアカウントの会員は受領済みにできません。"
+    "ほかの指導者、管理人、またはオーナーに記録してもらってください。"
+)
+
+
+def _household_member_ids_if_staff(club, user):
+    """Member ids on this account, when the account has an instructor or manager.
+
+    None when it does not. The club owner is not blocked. Cached on the user
+    for the rest of this request so a reservation list does not query per row.
+    """
+    if not _authenticated(user) or club.owner_id == user.id:
+        return None
+    cache = getattr(user, "_household_paid_block_cache", None)
+    if cache is None:
+        cache = {}
+        user._household_paid_block_cache = cache
+    if club.id in cache:
+        return cache[club.id]
+    from django.db.models import Q
+
+    from .models import Member
+
+    rows = list(
+        Member.objects.filter(club=club)
+        .filter(Q(user=user) | Q(owner=user))
+        .values_list("id", "is_instructor", "is_manager")
+    )
+    ids = None
+    if any(is_instructor or is_manager for _member_id, is_instructor, is_manager in rows):
+        ids = {member_id for member_id, _instructor, _manager in rows}
+    cache[club.id] = ids
+    return ids
+
+
+def _blocks_own_household_paid(reservation, user):
+    member_id = getattr(reservation, "member_id", None)
+    if not member_id:
+        return False
+    household = _household_member_ids_if_staff(reservation.club, user)
+    return household is not None and member_id in household
+
+
 def _manages_cash(reservation, user):
     """Owner, or events manager for events, or any manager for lessons."""
     if not _authenticated(user):
@@ -294,10 +338,12 @@ def owner_cash_flags(reservation, user, *, now=None):
         "can_clear_no_show": False,
         "can_cancel": False,
         "can_restore_paid": False,
+        "household_paid_blocked": False,
     }
 
     history = _history_editor(reservation, user)
     floor = _lesson_floor_staff(reservation, user)
+    own_household = _blocks_own_household_paid(reservation, user)
 
     # Canceled cash: history can restore to received in the current month.
     if (
@@ -308,7 +354,10 @@ def owner_cash_flags(reservation, user, *, now=None):
         and not getattr(reservation, "refunded_at", None)
     ):
         if history and not cash_month_is_closed(reservation):
-            flags["can_restore_paid"] = True
+            if own_household:
+                flags["household_paid_blocked"] = True
+            else:
+                flags["can_restore_paid"] = True
         return flags
 
     if not _live_cash_row(reservation):
@@ -339,11 +388,17 @@ def owner_cash_flags(reservation, user, *, now=None):
     flags["can_cancel"] = True
     if cash_date_is_past(reservation):
         if not cash_month_is_closed(reservation):
-            flags["can_mark_paid"] = True
+            if own_household:
+                flags["household_paid_blocked"] = True
+            else:
+                flags["can_mark_paid"] = True
         return flags
 
     flags["can_mark_no_show"] = has_started(reservation, now=now)
-    flags["can_mark_paid"] = True
+    if own_household:
+        flags["household_paid_blocked"] = True
+    else:
+        flags["can_mark_paid"] = True
     return flags
 
 
@@ -470,6 +525,11 @@ def apply_cash_action(*, kind, reservation_id, action, user):
                 )
         else:
             raise CashReservationError("この操作は利用できません。", 404)
+
+        if action in (ACTION_PAID, ACTION_RESTORE_PAID) and _blocks_own_household_paid(
+            reservation, user
+        ):
+            raise CashReservationError(HOUSEHOLD_PAID_MESSAGE, 403)
 
         _run_action(reservation, action)
 

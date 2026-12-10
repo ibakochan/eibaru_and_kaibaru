@@ -4185,6 +4185,7 @@ class ReservationSerializer(serializers.ModelSerializer):
     can_mark_no_show = serializers.SerializerMethodField()
     can_clear_no_show = serializers.SerializerMethodField()
     can_cancel_cash = serializers.SerializerMethodField()
+    household_paid_blocked = serializers.SerializerMethodField()
 
     class Meta:
         model = Reservation
@@ -4231,6 +4232,7 @@ class ReservationSerializer(serializers.ModelSerializer):
             "can_mark_no_show",
             "can_clear_no_show",
             "can_cancel_cash",
+            "household_paid_blocked",
 
             # Metadata
             "created_at",
@@ -4335,6 +4337,9 @@ class ReservationSerializer(serializers.ModelSerializer):
 
     def get_can_cancel_cash(self, obj):
         return self._cash_flags(obj)["can_cancel"]
+
+    def get_household_paid_blocked(self, obj):
+        return bool(self._cash_flags(obj).get("household_paid_blocked"))
 
     def get_instructor(self, obj):
         instructor = obj.lesson.instructor
