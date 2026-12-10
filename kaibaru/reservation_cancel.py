@@ -85,17 +85,18 @@ def owner_may_restore_free(reservation, user):
 
 
 def participant_restore_allowed_for_method(reservation):
-    """A free booking may be undone. Card and pay-on-site stays canceled."""
+    """Cash/free may get an undo-cancel link; Stripe never does."""
     if getattr(reservation, "refunded_at", None):
         return False
     method = (getattr(reservation, "payment_method", None) or "").strip()
-    return method not in {"stripe", "cash"}
+    return method != "stripe"
 
 
 def participant_may_restore(reservation):
-    """Customers may undo a free cancellation only.
+    """Customers may undo cancel for cash/free only — never for Stripe.
 
-    Card and pay-on-site bookings stay canceled. Book again if a spot is open.
+    Card bookings that were canceled (or refunded) stay canceled; they
+    rebook instead of restoring the old paid row.
     """
     if not reservation.canceled:
         return False

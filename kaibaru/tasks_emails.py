@@ -2640,8 +2640,9 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         )
         if can_restore
         else (
-            "キャンセルした予約は取り消せません。必要なら新しく予約してください。\n\n"
-            if (reservation.payment_method or "") in {"stripe", "cash"}
+            "カード払いでキャンセルした予約は取り消せません。"
+            "必要なら新しく予約してください。\n\n"
+            if (reservation.payment_method or "") == "stripe"
             else ""
         )
     )
@@ -2687,9 +2688,9 @@ def send_reservation_canceled_email(self, kind, reservation_id):
             )
             if can_restore
             else (
-                "This cancellation can't be undone. "
+                "Canceled card bookings cannot be restored. "
                 "Please make a new booking if you still want to come.\n\n"
-                if (reservation.payment_method or "") in {"stripe", "cash"}
+                if (reservation.payment_method or "") == "stripe"
                 else ""
             )
         )
