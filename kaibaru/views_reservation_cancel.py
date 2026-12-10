@@ -13,6 +13,15 @@ from .reservation_cancel import (
 from .shown import shown
 
 
+def _participant_restore_closed_message(english):
+    if english:
+        return (
+            "This cancellation can't be undone. "
+            "Please make a new booking if you still want to come."
+        )
+    return "キャンセルした予約は取り消せません。必要なら新しく予約してください。"
+
+
 def _cash_cancel_block(request, reservation):
     """Participants cannot cancel cash bookings already marked paid or no-show."""
     user = getattr(request, "user", None)
@@ -147,13 +156,8 @@ def restore_reservation(request, token):
 
     if not participant_may_restore(reservation):
         context["mode"] = "closed"
-        context["message"] = (
-            "Card bookings that were canceled cannot be restored. "
-            "Please make a new booking."
-            if context.get("english")
-            else "カード払いでキャンセルした予約は取り消せません。新しく予約してください。"
-        )
-        return _render(request, context)
+            context["message"] = _participant_restore_closed_message(context.get("english"))
+            return _render(request, context)
 
     blocked = _restore_block_reason(kind, reservation)
     if blocked:
@@ -174,12 +178,7 @@ def restore_reservation(request, token):
 
         if not participant_may_restore(locked):
             context["mode"] = "closed"
-            context["message"] = (
-                "Card bookings that were canceled cannot be restored. "
-                "Please make a new booking."
-                if context.get("english")
-                else "カード払いでキャンセルした予約は取り消せません。新しく予約してください。"
-            )
+            context["message"] = _participant_restore_closed_message(context.get("english"))
             return _render(request, context)
 
         blocked = _restore_block_reason(kind, locked)
@@ -343,7 +342,7 @@ def _page_context(kind, reservation):
         "is_paid_amount": reservation.amount > 0 and not uses_ticket,
         "uses_ticket": uses_ticket,
         "home_url": f"https://{club.subdomain}.kaibaru.jp/",
-        # Built before/after cancel; Stripe customers never get undo.
+        # Built before/after cancel. Card and pay-on-site never get undo.
         "restore_url": (
             restore_url(club, kind, reservation.id)
             if participant_restore_allowed_for_method(reservation)
