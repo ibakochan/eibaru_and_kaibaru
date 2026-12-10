@@ -2340,6 +2340,7 @@ class LessonSerializer(serializers.ModelSerializer):
     monthly_average = serializers.SerializerMethodField()
     reservation_menu = serializers.SerializerMethodField()
     expected_member_ids = serializers.SerializerMethodField()
+    canceled_dates = serializers.SerializerMethodField()
     reservation_catalog = serializers.SerializerMethodField()
 
 
@@ -2393,6 +2394,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "occurs_on",
             "makeup_source",
             "expected_member_ids",
+            "canceled_dates",
             "inactivated_at",
         ]
         read_only_fields = [
@@ -2403,11 +2405,29 @@ class LessonSerializer(serializers.ModelSerializer):
             "instructors",
             "near_substitution",
             "expected_member_ids",
+            "canceled_dates",
             "makeup_source",
         ]
 
     def get_expected_member_ids(self, obj):
         return list(obj.expected_members.values_list("id", flat=True))
+
+    def get_canceled_dates(self, obj):
+        rows = getattr(obj, "bookable_date_cancels", None)
+        if rows is None:
+            from datetime import timedelta
+
+            from django.utils import timezone
+
+            from .models import LessonDateCancel
+
+            today = timezone.localdate()
+            rows = LessonDateCancel.objects.filter(
+                lesson=obj,
+                date__gte=today,
+                date__lte=today + timedelta(days=400),
+            ).order_by("date")
+        return [row.date.isoformat() for row in rows]
 
     def get_reservation_menu(self, obj):
         from .service_reservation_catalog import lesson_menu

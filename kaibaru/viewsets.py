@@ -4751,6 +4751,14 @@ class ClubViewSet(viewsets.ModelViewSet):
                 ),
                 to_attr="near_date_cancels",
             ),
+            Prefetch(
+                "date_cancels",
+                queryset=LessonDateCancel.objects.filter(
+                    date__gte=start,
+                    date__lte=start + timedelta(days=400),
+                ).order_by("date"),
+                to_attr="bookable_date_cancels",
+            ),
         ]
 
     def _club_queryset(self, *, boards):
