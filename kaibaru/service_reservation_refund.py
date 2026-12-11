@@ -430,7 +430,8 @@ def _refund_ticket(reservation):
         TicketUsage.objects
         .select_for_update()
         .select_related("grant", "grant__ticket_type")
-        .filter(reservation=reservation)
+        .filter(reservation=reservation, refunded_at__isnull=True)
+        .order_by("-id")
         .first()
     )
 

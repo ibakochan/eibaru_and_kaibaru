@@ -422,16 +422,13 @@ class EventReservationService:
             reused = False
             open_checkout = None
 
-            if existing:
+            rebooking = existing is not None and existing.canceled
+
+            if existing and not rebooking:
                 if existing.status == EventReservation.Status.PAID:
                     if existing.is_deleted:
                         existing.is_deleted = False
                         existing.save(update_fields=["is_deleted"])
-
-                    if existing.canceled:
-                        from .reservation_cancel import canceled_rebook_message
-
-                        raise ValueError(canceled_rebook_message())
 
                     raise ValueError("このイベントはすでに予約済みです。")
 
@@ -483,6 +480,8 @@ class EventReservationService:
                     )
                 else:
                     reused = True
+            elif rebooking:
+                reused = True
 
             assert_event_has_spots(
                 event=locked_event,
@@ -505,7 +504,7 @@ class EventReservationService:
                     "success": True,
                 }
 
-            if reused:
+            if reused and not rebooking:
                 payment_view = read_stripe_payment(
                     existing,
                     club.stripe_account_id,
@@ -537,6 +536,7 @@ class EventReservationService:
                         "しばらくしてからもう一度お試しください。"
                     )
 
+            if reused:
                 existing.is_deleted = False
                 existing.event = locked_event
                 existing.club = club
@@ -556,6 +556,12 @@ class EventReservationService:
                 existing.price_name = price_name
                 existing.currency = "jpy"
                 existing.canceled = False
+                existing.no_show = False
+                existing.platform_fee_applied = False
+                existing.refunded_at = None
+                existing.refund_started_at = None
+                existing.stripe_refund_id = None
+                existing.net_yen = None
                 existing.paid_at = now if amount == 0 else None
                 existing.checkout_started_at = (
                     now if amount > 0 and not pays_at_venue else None
@@ -905,19 +911,16 @@ def _save_visitor_reservation(
     )
 
     if existing:
-        if existing.status == EventReservation.Status.PAID:
+        if existing.status == EventReservation.Status.PAID and not existing.canceled:
             if existing.is_deleted:
                 existing.is_deleted = False
                 existing.save(update_fields=["is_deleted"])
 
-            if existing.canceled:
-                from .reservation_cancel import canceled_rebook_message
-
-                raise ValueError(canceled_rebook_message())
-
             raise ValueError("このイベントはすでに予約済みです。")
 
-        revived = existing.is_deleted
+        revived = False
+        if not existing.canceled:
+            revived = existing.is_deleted
         if revived:
             payment_view = read_stripe_payment(
                 existing,
@@ -948,7 +951,8 @@ def _save_visitor_reservation(
                 )
             existing.is_deleted = False
         elif (
-            existing.status == EventReservation.Status.UNPAID
+            not existing.canceled
+            and existing.status == EventReservation.Status.UNPAID
             and hold_is_active(existing, hold_cutoff)
         ):
             if existing.start_token:
@@ -960,6 +964,7 @@ def _save_visitor_reservation(
 
         if (
             not revived
+            and not existing.canceled
             and existing.status == EventReservation.Status.NOT_STARTED
             and existing.start_token
             and request_is_fresh(existing, now)
@@ -1012,7 +1017,14 @@ def _save_visitor_reservation(
         existing.stripe_checkout_session_id = None
         existing.stripe_payment_intent_id = None
         existing.paid_at = None
+        existing.canceled = False
+        existing.no_show = False
         existing.confirmation_email_sent = False
+        existing.platform_fee_applied = False
+        existing.refunded_at = None
+        existing.refund_started_at = None
+        existing.stripe_refund_id = None
+        existing.net_yen = None
         existing.save()
         return token, existing
 

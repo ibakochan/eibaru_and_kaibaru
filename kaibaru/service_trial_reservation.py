@@ -732,7 +732,14 @@ def _save_trial_reservations(
             existing.stripe_payment_intent_id = None
             existing.paid_at = None
             existing.canceled = False
+            existing.no_show = False
             existing.confirmation_email_sent = False
+            existing.trial_staff_email_sent = False
+            existing.platform_fee_applied = False
+            existing.refunded_at = None
+            existing.refund_started_at = None
+            existing.stripe_refund_id = None
+            existing.net_yen = None
             existing.save()
             created_ids.append(existing.id)
             continue

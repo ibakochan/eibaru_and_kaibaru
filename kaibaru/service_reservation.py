@@ -191,6 +191,14 @@ def _reuse_member_reservation(
     existing.reservation_date = reservation_date
     existing.paid_at = paid_at
     existing.canceled = False
+    existing.no_show = False
+    existing.confirmation_email_sent = False
+    existing.trial_staff_email_sent = False
+    existing.platform_fee_applied = False
+    existing.refunded_at = None
+    existing.refund_started_at = None
+    existing.stripe_refund_id = None
+    existing.net_yen = None
     existing.checkout_started_at = (
         now if status == Reservation.Status.UNPAID else None
     )
@@ -498,7 +506,9 @@ class MemberReservationService:
 
             reservation = None
 
-            if existing:
+            rebooking = existing is not None and existing.canceled
+
+            if existing and not rebooking:
 
                 if (
                     existing.status
@@ -509,11 +519,6 @@ class MemberReservationService:
                         existing.save(
                             update_fields=["is_deleted"]
                         )
-
-                    if existing.canceled:
-                        from .reservation_cancel import canceled_rebook_message
-
-                        raise ValueError(canceled_rebook_message())
 
                     raise ValueError(
                         "このレッスンはすでに予約済みです。"
@@ -600,7 +605,7 @@ class MemberReservationService:
                 ),
             )
 
-            if existing is not None:
+            if existing is not None and not rebooking:
                 payment_view = read_stripe_payment(
                     existing,
                     club.stripe_account_id,
@@ -812,7 +817,7 @@ class MemberReservationService:
                         now=now,
                     )
 
-                if not TicketUsage.objects.filter(
+                if rebooking or not TicketUsage.objects.filter(
                     reservation=reservation,
                     refunded_at__isnull=True,
                 ).exists():

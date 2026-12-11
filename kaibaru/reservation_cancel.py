@@ -46,13 +46,6 @@ def restore_url(club, kind, reservation_id):
     )
 
 
-def canceled_rebook_message():
-    return (
-        "この予約はキャンセル済みです。"
-        "キャンセルの取り消しから、もう一度有効にしてください。"
-    )
-
-
 def owner_may_cancel_free(reservation, user):
     """Owner cancel for a confirmed reservation that took no money and no ticket."""
     if user is None or not getattr(user, "is_authenticated", False):

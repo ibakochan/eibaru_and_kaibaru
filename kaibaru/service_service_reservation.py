@@ -703,6 +703,12 @@ def _save_not_started(
         existing.stripe_payment_intent_id = None
         existing.confirmation_email_sent = False
         existing.canceled = False
+        existing.no_show = False
+        existing.platform_fee_applied = False
+        existing.refunded_at = None
+        existing.refund_started_at = None
+        existing.stripe_refund_id = None
+        existing.net_yen = None
         existing.is_deleted = False
         existing.paid_at = None
         existing.save()

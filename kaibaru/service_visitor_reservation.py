@@ -410,19 +410,16 @@ def _save_visitor_reservation(
     )
 
     if existing:
-        if existing.status == Reservation.Status.PAID:
+        if existing.status == Reservation.Status.PAID and not existing.canceled:
             if existing.is_deleted:
                 existing.is_deleted = False
                 existing.save(update_fields=["is_deleted"])
 
-            if existing.canceled:
-                from .reservation_cancel import canceled_rebook_message
-
-                raise ValueError(canceled_rebook_message())
-
             raise ValueError("このレッスンはすでに予約済みです。")
 
-        revived = existing.is_deleted
+        revived = False
+        if not existing.canceled:
+            revived = existing.is_deleted
         if revived:
             payment_view = read_stripe_payment(
                 existing,
@@ -458,7 +455,8 @@ def _save_visitor_reservation(
                 )
             existing.is_deleted = False
         elif (
-            existing.status == Reservation.Status.UNPAID
+            not existing.canceled
+            and existing.status == Reservation.Status.UNPAID
             and hold_is_active(existing, hold_cutoff)
         ):
             if existing.start_token:
@@ -470,6 +468,7 @@ def _save_visitor_reservation(
 
         if (
             not revived
+            and not existing.canceled
             and existing.status == Reservation.Status.NOT_STARTED
             and request_is_fresh(existing, now)
             and existing.start_token
@@ -528,7 +527,15 @@ def _save_visitor_reservation(
         existing.stripe_checkout_session_id = None
         existing.stripe_payment_intent_id = None
         existing.paid_at = None
+        existing.canceled = False
+        existing.no_show = False
         existing.confirmation_email_sent = False
+        existing.trial_staff_email_sent = False
+        existing.platform_fee_applied = False
+        existing.refunded_at = None
+        existing.refund_started_at = None
+        existing.stripe_refund_id = None
+        existing.net_yen = None
         existing.save()
 
         return token, [existing.id]
