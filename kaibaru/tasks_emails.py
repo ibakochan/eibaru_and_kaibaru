@@ -2053,19 +2053,14 @@ def _queue_trial_staff_email(reservation):
     send_trial_staff_email.delay(reservation.id)
 
 
-def _member_account_email(member):
-    if member is None:
-        return None
-
-    user = getattr(member, "user", None)
-    if user is not None and user.email:
-        return user.email.strip()
-
-    owner = getattr(member, "owner", None)
-    if owner is not None and owner.email:
-        return owner.email.strip()
-
-    return None
+def _member_owner_email(member):
+    """The account that owns this member. Several members can share one."""
+    if member is None or not member.owner_id:
+        return ""
+    owner = member.owner
+    if owner is None or not owner.email:
+        return ""
+    return owner.email.strip()
 
 
 @shared_task(
@@ -2083,9 +2078,6 @@ def send_trial_staff_email(self, reservation_id):
             "club",
             "club__owner",
             "lesson",
-            "lesson__instructor",
-            "lesson__instructor__user",
-            "lesson__instructor__owner",
         )
         .filter(id=reservation_id)
         .first()
@@ -2108,9 +2100,6 @@ def send_trial_staff_email(self, reservation_id):
                 "club",
                 "club__owner",
                 "lesson",
-                "lesson__instructor",
-                "lesson__instructor__user",
-                "lesson__instructor__owner",
             )
             .filter(
                 start_token=seed.start_token,
@@ -2166,9 +2155,20 @@ def send_trial_staff_email(self, reservation_id):
     if owner_email:
         recipients.append(owner_email)
 
-    instructor_email = _member_account_email(lesson.instructor)
-    if instructor_email:
-        recipients.append(instructor_email)
+    # Whoever is teaching this date when the trial is confirmed. A substitute
+    # list for the date replaces the defaults. Later sub changes do not mail
+    # again: this task runs once, from the confirmation.
+    from .service_instructor_sessions import instructors_for_date
+
+    teachers = instructors_for_date(lesson, reservation.reservation_date) or []
+    if teachers:
+        teacher_rows = Member.objects.filter(
+            id__in=[member.id for member in teachers]
+        ).select_related("owner")
+        for member in teacher_rows:
+            email = _member_owner_email(member)
+            if email:
+                recipients.append(email)
 
     unique_recipients = []
     seen = set()
