@@ -849,6 +849,9 @@ def _assert_trials_available(reservations):
             ):
                 continue
 
+            if other.canceled:
+                continue
+
             if other.is_deleted and other.status != Reservation.Status.PAID:
                 continue
 

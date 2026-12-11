@@ -679,6 +679,11 @@ class MemberReservationService:
             # --------------------------------------------------
             if payment_method == "ticket":
 
+                if reservation_price <= 0:
+                    raise ValueError(
+                        "無料の予約ではチケットを利用できません。"
+                    )
+
                 if locked_lesson.reservation_only:
                     raise ValueError(
                         "このレッスンではチケットを利用できません。"

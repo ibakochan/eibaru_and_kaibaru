@@ -70,6 +70,14 @@ def owner_may_cancel_free(reservation, user):
     return True
 
 
+def _restore_closed_kind(reservation):
+    """Trials, tickets, card, and pay-on-site stay canceled."""
+    if getattr(reservation, "reservation_type", None) == "trial":
+        return True
+    method = (getattr(reservation, "payment_method", None) or "").strip()
+    return method in {"stripe", "cash", "ticket"}
+
+
 def owner_may_restore_free(reservation, user):
     if user is None or not getattr(user, "is_authenticated", False):
         return False
@@ -79,23 +87,22 @@ def owner_may_restore_free(reservation, user):
         return False
     if reservation.amount != 0:
         return False
-    if (reservation.payment_method or "") == "ticket":
+    if _restore_closed_kind(reservation):
         return False
     return True
 
 
 def participant_restore_allowed_for_method(reservation):
-    """A free booking may be undone. Card and pay-on-site stay canceled."""
+    """A free visitor booking may be undone. Trials, tickets, card, and pay-on-site stay canceled."""
     if getattr(reservation, "refunded_at", None):
         return False
-    method = (getattr(reservation, "payment_method", None) or "").strip()
-    return method not in {"stripe", "cash"}
+    return not _restore_closed_kind(reservation)
 
 
 def participant_may_restore(reservation):
-    """Customers may undo a free cancellation only.
+    """Customers may undo a free visitor cancellation only.
 
-    Card and pay-on-site bookings stay canceled. Book again if a spot is open.
+    Trials, tickets, card, and pay-on-site stay canceled. Book again if a spot is open.
     """
     if not reservation.canceled:
         return False

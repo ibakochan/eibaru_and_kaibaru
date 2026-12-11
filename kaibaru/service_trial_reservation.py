@@ -589,7 +589,7 @@ def _save_trial_reservations(
         if kind == "unpaid" and row is not None and row.start_token:
             unpaid_group.append(row)
             continue
-        if kind in ("paid", "unpaid", "canceled"):
+        if kind in ("paid", "unpaid"):
             raise ValueError(
                 _trial_blocker_message(
                     person["full_name"],
@@ -675,12 +675,16 @@ def _save_trial_reservations(
                     "体験予約をすでにご利用済みです。"
                 )
 
-            payment_view = read_stripe_payment(
-                existing,
-                club.stripe_account_id,
-                metadata_key="reservation_id",
-            )
-            if payment_view.paid:
+            # A canceled trial stays on file and does not block a new one.
+            if not existing.canceled:
+                payment_view = read_stripe_payment(
+                    existing,
+                    club.stripe_account_id,
+                    metadata_key="reservation_id",
+                )
+            else:
+                payment_view = None
+            if payment_view is not None and payment_view.paid:
                 record_stripe_payment(existing, payment_view)
                 send_visitor_reservation_confirmation_email.delay(
                     existing.id
@@ -689,17 +693,17 @@ def _save_trial_reservations(
                     f"{person['full_name']}さんは、このクラブで"
                     "体験予約をすでにご利用済みです。"
                 )
-            if payment_view.open_url and existing.start_token:
+            if payment_view is not None and payment_view.open_url and existing.start_token:
                 existing.is_deleted = False
                 existing.save(update_fields=["is_deleted"])
                 return existing.start_token, [existing.id]
-            if payment_view.open_url:
+            if payment_view is not None and payment_view.open_url:
                 raise ValueError(
                     f"{person['full_name']}さんの体験予約は"
                     "お支払い手続き中です。"
                     "メールのリンクからお支払いを続けてください。"
                 )
-            if not payment_view.confirmed_unpaid:
+            if payment_view is not None and not payment_view.confirmed_unpaid:
                 raise ValueError(
                     "決済の確認ができませんでした。"
                     "しばらくしてからもう一度お試しください。"
@@ -766,13 +770,6 @@ def _classify_trial_rows(rows, *, now, hold_cutoff):
                 row.is_deleted = False
                 row.save(update_fields=["is_deleted"])
             return row, "paid"
-
-    for row in rows:
-        if row.is_deleted:
-            continue
-
-        if row.status == Reservation.Status.PAID and row.canceled:
-            return row, "canceled"
 
     for row in rows:
         if row.is_deleted:
@@ -849,12 +846,6 @@ def _replaceable_trial_rows(rows, *, hold_cutoff):
 
 
 def _trial_blocker_message(name, kind):
-    if kind == "canceled":
-        return (
-            f"{name}さんの予約はキャンセル済みです。"
-            "キャンセルの取り消しから、もう一度有効にしてください。"
-        )
-
     if kind == "paid":
         return (
             f"{name}さんは、このクラブで体験予約を"

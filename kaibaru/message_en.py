@@ -160,6 +160,7 @@ MESSAGE_EN = {
     "有効なサブスクリプションが存在するため、この会員を削除できません。": "This member can't be deleted while a membership is still active.",
     "未来の月の明細は作成できません。": "You can't create a statement for a future month.",
     "決済の更新に失敗しました。しばらくすると自動で反映されます。": "The payment could not be updated. It will catch up on its own shortly.",
+    "無料の予約ではチケットを利用できません。": "A free booking can't use a ticket.",
     "無効なリクエスト": "That request isn't valid.",
     "無効なリクエストです。": "That request isn't valid.",
     "無効な入会金の形式": "That joining fee isn't valid.",

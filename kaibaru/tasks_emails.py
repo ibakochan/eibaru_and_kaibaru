@@ -2641,7 +2641,8 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         if can_restore
         else (
             "キャンセルした予約は取り消せません。必要なら新しく予約してください。\n\n"
-            if (reservation.payment_method or "") in {"stripe", "cash"}
+            if (reservation.payment_method or "") in {"stripe", "cash", "ticket"}
+            or getattr(reservation, "reservation_type", None) == "trial"
             else ""
         )
     )
@@ -2689,7 +2690,8 @@ def send_reservation_canceled_email(self, kind, reservation_id):
             else (
                 "This cancellation can't be undone. "
                 "Please make a new booking if you still want to come.\n\n"
-                if (reservation.payment_method or "") in {"stripe", "cash"}
+                if (reservation.payment_method or "") in {"stripe", "cash", "ticket"}
+                or getattr(reservation, "reservation_type", None) == "trial"
                 else ""
             )
         )
