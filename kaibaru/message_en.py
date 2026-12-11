@@ -30,6 +30,8 @@ MESSAGE_EN = {
     "このメールアドレスのアカウントが見つかりません。": "No account uses that email.",
     "このユーザネームはすでに使われている": "That username is taken.",
     "このレッスンは別のクラブのものです。": "That class belongs to another club.",
+    "このレッスンは満員です。": "This class is full.",
+    "このイベントは満員です。": "This event is full.",
     "この予約はすでにキャンセルされています。": "This booking is already canceled.",
     "この予約はすでに終了しているため、キャンセルできません。": "This booking has already finished, so it can't be canceled.",
     "この予約はキャンセルされていません。": "This booking isn't canceled.",
