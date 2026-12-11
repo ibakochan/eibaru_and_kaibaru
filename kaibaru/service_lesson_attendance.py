@@ -319,13 +319,26 @@ def save_absences(*, member, dates, lesson, reason):
     return created
 
 
-def _expected_on(lessons, day):
+def _meets(lesson, day):
+    if lesson.occurs_on:
+        return lesson.occurs_on == day
+    return lesson.weekday == day.weekday()
+
+
+def _canceled_pairs(lessons):
+    if not lessons:
+        return set()
+    return set(
+        LessonDateCancel.objects.filter(lesson__in=lessons).values_list("lesson_id", "date")
+    )
+
+
+def _expected_on(lessons, day, canceled=None):
     titles = []
     for lesson in lessons:
-        if lesson.occurs_on:
-            if lesson.occurs_on != day:
-                continue
-        elif lesson.weekday != day.weekday():
+        if not _meets(lesson, day):
+            continue
+        if canceled is not None and (lesson.id, day) in canceled:
             continue
         titles.append(lesson.title or "レッスン")
     return titles
@@ -337,7 +350,12 @@ def absence_history(member):
         .select_related("lesson")
         .order_by("-date", "id")
     )
-    expected = list(member.expected_lessons.all().order_by("weekday", "start_time", "id"))
+    expected = list(
+        member.expected_lessons.filter(section_id__isnull=False).order_by(
+            "weekday", "start_time", "id"
+        )
+    )
+    canceled = _canceled_pairs(expected)
     months = []
     by_month = {}
     for row in rows:
@@ -363,19 +381,29 @@ def absence_history(member):
             "date": row.date.isoformat(),
             "whole_day": whole_day,
             "lesson_title": "" if whole_day else (row.lesson.title or "レッスン"),
-            "lessons": _expected_on(expected, row.date) if whole_day else [],
+            "lessons": _expected_on(expected, row.date, canceled) if whole_day else [],
             "reason": row.reason,
         })
     attended = Participation.objects.filter(member=member).count()
     lesson_absences = sum(month["lesson_absences"] for month in months)
     whole_days = sum(month["whole_days"] for month in months)
-    # Whole-day absences count once per expected lesson that day.
-    absence_slots = lesson_absences
+    # A whole day counts once per class that was still on. A class that was
+    # off that day is not an absence.
+    absence_slots = 0
     for row in rows:
         if row.lesson_id is None:
-            absence_slots += len(_expected_on(expected, row.date)) or 1
+            scheduled = [lesson for lesson in expected if _meets(lesson, row.date)]
+            if not scheduled:
+                absence_slots += 1
+                continue
+            absence_slots += sum(
+                1 for lesson in scheduled if (lesson.id, row.date) not in canceled
+            )
+        elif (row.lesson_id, row.date) not in canceled:
+            absence_slots += 1
     tracked = attended + absence_slots
     return {
+        "scheduled": bool(expected),
         "lesson_absences": lesson_absences,
         "whole_days": whole_days,
         "attended": attended,
@@ -385,4 +413,63 @@ def absence_history(member):
             round(100.0 * absence_slots / tracked, 1) if tracked else 0.0
         ),
         "months": months,
+    }
+
+
+def absence_span(member, start, end):
+    """How many scheduled classes fell between two dates, and how many were absences.
+
+    A class that was off that day is left out of both numbers. The count is
+    one per class, not the length of the class.
+    """
+    from datetime import timedelta
+
+    if end < start:
+        raise ValueError("終了日は開始日以降にしてください。")
+    if (end - start).days > 800:
+        raise ValueError("期間は800日以内にしてください。")
+    lessons = list(
+        member.expected_lessons.filter(section_id__isnull=False).order_by(
+            "weekday", "start_time", "id"
+        )
+    )
+    canceled = set(
+        LessonDateCancel.objects.filter(
+            lesson__in=lessons,
+            date__gte=start,
+            date__lte=end,
+        ).values_list("lesson_id", "date")
+    ) if lessons else set()
+    absences = LessonAbsence.objects.filter(
+        member=member,
+        date__gte=start,
+        date__lte=end,
+    )
+    whole_days = {row.date for row in absences if row.lesson_id is None}
+    lesson_days = {(row.lesson_id, row.date) for row in absences if row.lesson_id}
+    per_lesson = []
+    total_held = 0
+    total_absent = 0
+    for lesson in lessons:
+        held = 0
+        absent = 0
+        day = start
+        while day <= end:
+            if _meets(lesson, day) and (lesson.id, day) not in canceled:
+                held += 1
+                if day in whole_days or (lesson.id, day) in lesson_days:
+                    absent += 1
+            day += timedelta(days=1)
+        per_lesson.append({
+            "lesson_id": lesson.id,
+            "title": lesson.title or "レッスン",
+            "held": held,
+            "absent": absent,
+        })
+        total_held += held
+        total_absent += absent
+    return {
+        "lessons": per_lesson,
+        "held": total_held,
+        "absent": total_absent,
     }

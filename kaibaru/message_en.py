@@ -202,6 +202,8 @@ MESSAGE_EN = {
     "週の開始日が正しくありません。": "That week isn't valid.",
     "過去のイベントが残っているため、このセクションは削除できません。": "This section can't be deleted while past events are still on it.",
     "過去の欠席は取り消せません。": "A past absence can't be removed.",
+    "終了日は開始日以降にしてください。": "The end date has to be the start date or later.",
+    "期間は800日以内にしてください。": "Choose a period of 800 days or less.",
     "選べない追加メニューが含まれています。": "That includes an add-on that isn't available.",
     "選択されたテンプレートは使用できません。": "That template can't be used.",
     "金額は0以上の整数で入力してください。": "Enter a whole number, 0 or more.",

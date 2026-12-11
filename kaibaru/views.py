@@ -658,8 +658,10 @@ def lesson_absences_today(request, lesson_id):
 
 @login_required
 def member_absence_history(request):
+    from datetime import date as date_cls
+
     from .manager_permissions import has_permission
-    from .service_lesson_attendance import absence_history
+    from .service_lesson_attendance import absence_history, absence_span, member_can_manage
 
     member = Member.objects.filter(id=request.GET.get("member_id")).select_related("club").first()
     if member is None:
@@ -669,13 +671,27 @@ def member_absence_history(request):
         models_user_or_owner(user)
     ).exists()
     if (
-        member.club.owner_id != user.id
+        not member_can_manage(user, member)
+        and member.club.owner_id != user.id
         and not has_permission(user, member.club, "lessons")
         and not has_permission(user, member.club, "members")
         and not instructor_here
     ):
         return JsonResponse({"detail": "許可なし"}, status=403)
-    return JsonResponse(absence_history(member))
+    payload = absence_history(member)
+    start_text = request.GET.get("from") or ""
+    end_text = request.GET.get("until") or ""
+    if start_text or end_text:
+        try:
+            start = date_cls.fromisoformat(start_text)
+            end = date_cls.fromisoformat(end_text)
+        except ValueError:
+            return JsonResponse({"detail": "日付が正しくありません。"}, status=400)
+        try:
+            payload["span"] = absence_span(member, start, end)
+        except ValueError as exc:
+            return JsonResponse({"detail": str(exc)}, status=400)
+    return JsonResponse(payload)
 
 
 @login_required
