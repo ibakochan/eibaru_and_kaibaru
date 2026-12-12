@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
@@ -6,8 +6,16 @@ from django.views.decorators.http import require_http_methods
 from .cash_reservations import cancel_blocked_message
 from .models import EventReservation, Reservation, ServiceReservation
 from .reservation_cancel import (
+    KEY_TAKEN,
+    REFUND_IN_PROGRESS_CANCEL,
+    REFUND_IN_PROGRESS_UNDO,
     cancel_is_closed,
+    is_card_charge,
+    participant_may_restore,
     read_cancel_token,
+    refund_in_progress,
+    restore_block_reason,
+    restore_open_reservation_key,
     restore_url,
 )
 from .shown import shown
@@ -61,6 +69,11 @@ def cancel_reservation(request, token):
         context["message"] = "この予約はすでにキャンセルされています。"
         return _render(request, context)
 
+    if refund_in_progress(reservation):
+        context["mode"] = "closed"
+        context["message"] = REFUND_IN_PROGRESS_CANCEL
+        return _render(request, context)
+
     if cancel_is_closed(kind, reservation):
         context["mode"] = "closed"
         context["message"] = "この予約はすでに終了しているため、キャンセルできません。"
@@ -99,6 +112,11 @@ def cancel_reservation(request, token):
             context["message"] = "この予約はすでにキャンセルされています。"
             return _render(request, context)
 
+        if refund_in_progress(locked):
+            context["mode"] = "closed"
+            context["message"] = REFUND_IN_PROGRESS_CANCEL
+            return _render(request, context)
+
         if cancel_is_closed(kind, locked):
             context["mode"] = "closed"
             context["message"] = "この予約はすでに終了しているため、キャンセルできません。"
@@ -119,6 +137,10 @@ def cancel_reservation(request, token):
         locked.canceled = True
         locked.save(update_fields=["canceled"])
         reservation_id = locked.id
+        if participant_may_restore(locked):
+            context["restore_url"] = restore_url(locked.club, kind, locked.id)
+        else:
+            context["restore_url"] = ""
 
         def _send_canceled_email():
             from .tasks_emails import send_reservation_canceled_email
@@ -152,14 +174,19 @@ def restore_reservation(request, token):
         context["message"] = "この予約はキャンセルされていません。"
         return _render(request, context)
 
-    from .reservation_cancel import participant_may_restore
+    if refund_in_progress(reservation):
+        context["mode"] = "closed"
+        context["message"] = REFUND_IN_PROGRESS_UNDO
+        return _render(request, context)
 
-    if not participant_may_restore(reservation):
+    from .reservation_cancel import participant_restore_allowed_for_method
+
+    if not participant_restore_allowed_for_method(reservation):
         context["mode"] = "closed"
         context["message"] = _participant_restore_closed_message(context.get("english"))
         return _render(request, context)
 
-    blocked = _restore_block_reason(kind, reservation)
+    blocked = restore_block_reason(reservation)
     if blocked:
         context["mode"] = "closed"
         context["message"] = blocked
@@ -176,19 +203,33 @@ def restore_reservation(request, token):
             context["message"] = "この予約はキャンセルされていません。"
             return _render(request, context)
 
-        if not participant_may_restore(locked):
+        if refund_in_progress(locked):
+            context["mode"] = "closed"
+            context["message"] = REFUND_IN_PROGRESS_UNDO
+            return _render(request, context)
+
+        if not participant_restore_allowed_for_method(locked):
             context["mode"] = "closed"
             context["message"] = _participant_restore_closed_message(context.get("english"))
             return _render(request, context)
 
-        blocked = _restore_block_reason(kind, locked)
+        blocked = restore_block_reason(locked)
         if blocked:
             context["mode"] = "closed"
             context["message"] = blocked
             return _render(request, context)
 
         locked.canceled = False
-        locked.save(update_fields=["canceled"])
+        update_fields = ["canceled"]
+        if restore_open_reservation_key(locked):
+            update_fields.append("reservation_key")
+        try:
+            with transaction.atomic():
+                locked.save(update_fields=update_fields)
+        except IntegrityError:
+            context["mode"] = "closed"
+            context["message"] = KEY_TAKEN
+            return _render(request, context)
 
     context["mode"] = "restored"
     return _render(request, context)
@@ -242,53 +283,6 @@ def _lock(kind, reservation_id):
     )
 
 
-def _restore_block_reason(kind, reservation):
-    if cancel_is_closed(kind, reservation):
-        return "この予約はすでに終了しているため、キャンセルを取り消せません。"
-
-    try:
-        if kind == "lesson":
-            from .rules_reservations import assert_lesson_has_spots, hold_cutoff_at
-
-            assert_lesson_has_spots(
-                lesson=reservation.lesson,
-                reservation_date=reservation.reservation_date,
-                hold_cutoff=hold_cutoff_at(),
-                needed=1,
-                exclude_ids=[reservation.id],
-            )
-        elif kind == "service":
-            from .service_worker_schedule import pick_worker
-
-            preferred = reservation.preferred_worker_id or reservation.worker_id
-            worker = pick_worker(
-                reservation.club,
-                reservation.course,
-                reservation.reservation_date,
-                reservation.start_time,
-                reservation.end_time,
-                exclude_reservation_id=reservation.id,
-                preferred_worker=preferred,
-            )
-            if worker is None:
-                raise ValueError(
-                    "この時間に空いているワーカーがいません。"
-                )
-        else:
-            from .service_event import assert_event_has_spots, hold_cutoff_at
-
-            assert_event_has_spots(
-                event=reservation.event,
-                hold_cutoff=hold_cutoff_at(),
-                needed=1,
-                exclude_ids=[reservation.id],
-            )
-    except ValueError as exc:
-        return str(exc) or "定員に達しているため、キャンセルを取り消せません。"
-
-    return None
-
-
 def _page_context(kind, reservation):
     from .club_language import is_english
 
@@ -330,7 +324,6 @@ def _page_context(kind, reservation):
         when_text = format_event_when(reservation.event, "en" if english else "ja")
 
     uses_ticket = getattr(reservation, "payment_method", "") == "ticket"
-    from .reservation_cancel import participant_restore_allowed_for_method
 
     return {
         "english": english,
@@ -342,10 +335,10 @@ def _page_context(kind, reservation):
         "is_paid_amount": reservation.amount > 0 and not uses_ticket,
         "uses_ticket": uses_ticket,
         "home_url": f"https://{club.subdomain}.kaibaru.jp/",
-        # Built before/after cancel. Card and pay-on-site never get undo.
+        "is_card": is_card_charge(reservation),
         "restore_url": (
             restore_url(club, kind, reservation.id)
-            if participant_restore_allowed_for_method(reservation)
+            if participant_may_restore(reservation)
             else ""
         ),
     }

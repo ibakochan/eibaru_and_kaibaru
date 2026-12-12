@@ -81,6 +81,19 @@ class VisitorReservationService:
                 token, reservation_ids = _save_visitor_reservation(
                     **prepared
                 )
+                from .reservation_cancel import reopened_paid_card
+
+                saved = list(
+                    Reservation.objects.filter(id__in=reservation_ids)
+                )
+                if reopened_paid_card(saved):
+                    return {
+                        "reservation_id": reservation_ids[0],
+                        "reservation_ids": reservation_ids,
+                        "success": True,
+                        "paid": True,
+                        "requires_checkout": False,
+                    }
                 open_row = _open_checkout_row(reservation_ids)
                 resume_checkout = open_row is not None
                 if resume_checkout and not same_checkout_person(
@@ -402,12 +415,16 @@ def _save_visitor_reservation(
     now = timezone.now()
     hold_cutoff = hold_cutoff_at(now)
 
-    existing = (
-        Reservation.objects
-        .select_for_update()
-        .filter(reservation_key=reservation_key)
-        .first()
+    from .reservation_cancel import (
+        lock_reservation_for_booking,
+        settle_canceled_card,
     )
+
+    existing = settle_canceled_card(
+        lock_reservation_for_booking(Reservation, reservation_key)
+    )
+    if existing is not None and getattr(existing, "_reopened", False):
+        return existing.start_token, [existing.id]
 
     if existing:
         if existing.status == Reservation.Status.PAID and not existing.canceled:

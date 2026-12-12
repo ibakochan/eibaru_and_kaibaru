@@ -1,4 +1,5 @@
 from django.core.signing import BadSignature, Signer
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models import (
@@ -63,12 +64,163 @@ def owner_may_cancel_free(reservation, user):
     return True
 
 
+def is_card_charge(reservation):
+    """A card payment. Free checkouts stored as stripe are not card charges."""
+    method = (getattr(reservation, "payment_method", None) or "").strip()
+    try:
+        amount = int(getattr(reservation, "amount", 0) or 0)
+    except (TypeError, ValueError):
+        amount = 0
+    return method == "stripe" and amount > 0
+
+
+REFUND_IN_PROGRESS_CANCEL = "返金の処理中のため、キャンセルできません。"
+REFUND_IN_PROGRESS_UNDO = "返金の処理中のため、キャンセルを取り消せません。"
+KEY_TAKEN = "この日時はすでに別の予約で埋まっています。"
+
+
+def refund_in_progress(reservation):
+    return bool(getattr(reservation, "refund_started_at", None)) and not getattr(
+        reservation, "refunded_at", None
+    )
+
+
+def release_card_reservation_key(reservation):
+    """Move a refunded card booking off the open key so a new row can use it.
+
+    A cancellation the booker makes, with no refund, keeps the key so the
+    same row can be undone. The refunded row keeps its id, payment, and refund.
+    """
+    if reservation is None or not getattr(reservation, "pk", None):
+        return False
+    if not is_card_charge(reservation):
+        return False
+    key = reservation.reservation_key or ""
+    suffix = f":closed:{reservation.id}"
+    if key.endswith(suffix):
+        return False
+    reservation.reservation_key = f"{key}{suffix}"[:255]
+    return True
+
+
+def restore_open_reservation_key(reservation):
+    """Put a self-canceled card back on its open key if a refund had moved it."""
+    if reservation is None or not getattr(reservation, "pk", None):
+        return False
+    key = reservation.reservation_key or ""
+    suffix = f":closed:{reservation.id}"
+    if not key.endswith(suffix):
+        return False
+    reservation.reservation_key = key[: -len(suffix)]
+    return True
+
+
+def _save_key_change(reservation, fields):
+    try:
+        with transaction.atomic():
+            reservation.save(update_fields=fields)
+    except IntegrityError:
+        raise ValueError(KEY_TAKEN) from None
+
+
+def lock_reservation_for_booking(model, reservation_key):
+    """The open booking, or a card the booker canceled that still belongs to this key.
+
+    A refund moves the key aside, so a refunded row is not returned and a new
+    booking can be created. A self-cancel keeps the key. Rows already moved
+    aside before that change are still found here, so booking again undoes
+    the cancellation instead of charging the card a second time.
+    """
+    existing = (
+        model.objects.select_for_update()
+        .filter(reservation_key=reservation_key)
+        .first()
+    )
+    if existing is not None:
+        return existing
+    prefix = f"{reservation_key}:closed:"
+    rows = list(
+        model.objects.select_for_update().filter(
+            reservation_key__startswith=prefix,
+            canceled=True,
+            refunded_at__isnull=True,
+        )
+    )
+    matched = [
+        row
+        for row in rows
+        if (row.reservation_key or "") == f"{reservation_key}:closed:{row.id}"
+    ]
+    if any(refund_in_progress(row) for row in matched):
+        raise ValueError(REFUND_IN_PROGRESS_UNDO)
+    paid = [
+        row
+        for row in matched
+        if is_card_charge(row) and (getattr(row, "status", None) or "") == "paid"
+    ]
+    if len(paid) == 1:
+        return paid[0]
+    return None
+
+
+def settle_canceled_card(existing):
+    """What to do when a booking finds a canceled card row on the open key.
+
+    A refunded row gives up the key and the caller creates a new booking.
+    A row the booker canceled, with no refund, is turned back on. That is
+    the same as undoing the cancellation, and it does not start a new charge.
+    """
+    if existing is None or not existing.canceled:
+        return existing
+    if not is_card_charge(existing):
+        return existing
+    if getattr(existing, "refunded_at", None):
+        if release_card_reservation_key(existing):
+            existing.save(update_fields=["reservation_key"])
+        return None
+    if (getattr(existing, "status", None) or "") != "paid":
+        return existing
+    if refund_in_progress(existing):
+        raise ValueError(REFUND_IN_PROGRESS_UNDO)
+    reason = restore_block_reason(existing)
+    if reason:
+        raise ValueError(reason)
+    fields = ["canceled"]
+    if restore_open_reservation_key(existing):
+        fields.append("reservation_key")
+    existing.canceled = False
+    existing._reopened = True
+    _save_key_change(existing, fields)
+    return existing
+
+
+def reopened_paid_card(rows):
+    return bool(rows) and all(
+        is_card_charge(row)
+        and not row.canceled
+        and (getattr(row, "status", None) or "") == "paid"
+        for row in rows
+    )
+
+
+def reservation_kind(reservation):
+    if isinstance(reservation, Reservation):
+        return "lesson"
+    if isinstance(reservation, EventReservation):
+        return "event"
+    if isinstance(reservation, ServiceReservation):
+        return "service"
+    return None
+
+
 def _restore_closed_kind(reservation):
-    """Trials, tickets, card, and pay-on-site stay canceled."""
-    if getattr(reservation, "reservation_type", None) == "trial":
+    """Tickets and refunded bookings stay canceled. A card the booker canceled can be undone."""
+    if getattr(reservation, "refunded_at", None):
+        return True
+    if refund_in_progress(reservation):
         return True
     method = (getattr(reservation, "payment_method", None) or "").strip()
-    return method in {"stripe", "cash", "ticket"}
+    return method == "ticket"
 
 
 def owner_may_restore_free(reservation, user):
@@ -86,20 +238,68 @@ def owner_may_restore_free(reservation, user):
 
 
 def participant_restore_allowed_for_method(reservation):
-    """A free visitor booking may be undone. Trials, tickets, card, and pay-on-site stay canceled."""
+    """Cash, free, and unrefunded card bookings may be undone. Tickets and refunds stay canceled."""
     if getattr(reservation, "refunded_at", None):
         return False
     return not _restore_closed_kind(reservation)
 
 
-def participant_may_restore(reservation):
-    """Customers may undo a free visitor cancellation only.
+def restore_block_reason(reservation):
+    """Why this cancellation cannot be undone, or None when it can."""
+    kind = reservation_kind(reservation)
+    if kind is None:
+        return "この予約はキャンセルを取り消せません。"
+    if cancel_is_closed(kind, reservation):
+        return "この予約はすでに終了しているため、キャンセルを取り消せません。"
 
-    Trials, tickets, card, and pay-on-site stay canceled. Book again if a spot is open.
-    """
+    try:
+        if kind == "lesson":
+            from .rules_reservations import assert_lesson_has_spots, hold_cutoff_at
+
+            assert_lesson_has_spots(
+                lesson=reservation.lesson,
+                reservation_date=reservation.reservation_date,
+                hold_cutoff=hold_cutoff_at(),
+                needed=1,
+                exclude_ids=[reservation.id],
+            )
+        elif kind == "service":
+            from .service_worker_schedule import pick_worker
+
+            preferred = reservation.preferred_worker_id or reservation.worker_id
+            worker = pick_worker(
+                reservation.club,
+                reservation.course,
+                reservation.reservation_date,
+                reservation.start_time,
+                reservation.end_time,
+                exclude_reservation_id=reservation.id,
+                preferred_worker=preferred,
+            )
+            if worker is None:
+                raise ValueError("この時間に空いているワーカーがいません。")
+        else:
+            from .service_event import assert_event_has_spots, hold_cutoff_at
+
+            assert_event_has_spots(
+                event=reservation.event,
+                hold_cutoff=hold_cutoff_at(),
+                needed=1,
+                exclude_ids=[reservation.id],
+            )
+    except ValueError as exc:
+        return str(exc) or "定員に達しているため、キャンセルを取り消せません。"
+
+    return None
+
+
+def participant_may_restore(reservation):
+    """Customers may undo a cancellation while the date is still open and a spot remains."""
     if not reservation.canceled:
         return False
-    return participant_restore_allowed_for_method(reservation)
+    if not participant_restore_allowed_for_method(reservation):
+        return False
+    return restore_block_reason(reservation) is None
 
 
 def read_cancel_token(token):

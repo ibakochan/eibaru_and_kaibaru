@@ -2629,23 +2629,30 @@ def send_reservation_canceled_email(self, kind, reservation_id):
     else:
         kept = "この予約に料金は発生していません。"
 
-    from .reservation_cancel import participant_may_restore
+    from .reservation_cancel import is_card_charge, participant_may_restore
 
     can_restore = participant_may_restore(reservation)
-    restore_ja = (
-        (
-            f"まだ日時が過ぎておらず、定員に空きがある場合は、"
-            f"次のリンクからキャンセルを取り消せます。\n"
+    closed_for_good = (reservation.payment_method or "") == "ticket" or bool(
+        getattr(reservation, "refunded_at", None)
+    )
+    if can_restore and is_card_charge(reservation):
+        restore_ja = (
+            "日付が過ぎておらず、まだ空きがあれば、次のリンクからキャンセルを取り消せます。\n"
+            "同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。\n"
+            "返金されたあとは、新しく予約してください。\n"
             f"{_restore_link(club, kind, reservation.id)}\n\n"
         )
-        if can_restore
-        else (
-            "キャンセルした予約は取り消せません。必要なら新しく予約してください。\n\n"
-            if (reservation.payment_method or "") in {"stripe", "cash", "ticket"}
-            or getattr(reservation, "reservation_type", None) == "trial"
-            else ""
+    elif can_restore:
+        restore_ja = (
+            "日付が過ぎておらず、まだ空きがあれば、次のリンクからキャンセルを取り消せます。\n"
+            f"{_restore_link(club, kind, reservation.id)}\n\n"
         )
-    )
+    elif closed_for_good:
+        restore_ja = "キャンセルした予約は取り消せません。必要なら新しく予約してください。\n\n"
+    elif is_card_charge(reservation):
+        restore_ja = "日付が過ぎているか、満員のため、このキャンセルは取り消せません。\n\n"
+    else:
+        restore_ja = ""
     subject = f"【{club_name}】予約をキャンセルしました"
     message = (
         f"{reservation.full_name} 様\n\n"
@@ -2681,20 +2688,29 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         else:
             when_text = format_event_when(reservation.event, "en")
             label = "Event"
-        restore_en = (
-            (
-                f"If the time hasn't passed and there's still room, you can undo it here:\n"
+        if can_restore and is_card_charge(reservation):
+            restore_en = (
+                "You can undo this while the date hasn't passed and there's still room:\n"
+                f"{_restore_link(club, kind, reservation.id)}\n"
+                "Booking the same one again puts this booking back, and you won't be charged again. "
+                "After a refund, you'll need to make a new booking.\n\n"
+            )
+        elif can_restore:
+            restore_en = (
+                "You can undo this while the date hasn't passed and there's still room:\n"
                 f"{_restore_link(club, kind, reservation.id)}\n\n"
             )
-            if can_restore
-            else (
+        elif closed_for_good:
+            restore_en = (
                 "This cancellation can't be undone. "
                 "Please make a new booking if you still want to come.\n\n"
-                if (reservation.payment_method or "") in {"stripe", "cash", "ticket"}
-                or getattr(reservation, "reservation_type", None) == "trial"
-                else ""
             )
-        )
+        elif is_card_charge(reservation):
+            restore_en = (
+                "This cancellation can't be undone because the date has passed or it's full.\n\n"
+            )
+        else:
+            restore_en = ""
         subject = f"[{club_name}] Booking cancelled"
         message = (
             f"Hi {reservation.full_name},\n\n"

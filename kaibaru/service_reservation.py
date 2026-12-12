@@ -495,14 +495,21 @@ class MemberReservationService:
             # Prevent duplicate reservation attempts.
             # --------------------------------------------------
 
-            existing = (
-                Reservation.objects
-                .select_for_update()
-                .filter(
-                    reservation_key=reservation_key
-                )
-                .first()
+            from .reservation_cancel import (
+                lock_reservation_for_booking,
+                settle_canceled_card,
             )
+
+            existing = settle_canceled_card(
+                lock_reservation_for_booking(Reservation, reservation_key)
+            )
+            if existing is not None and getattr(existing, "_reopened", False):
+                return {
+                    "reservation_id": existing.id,
+                    "success": True,
+                    "paid": True,
+                    "requires_checkout": False,
+                }
 
             reservation = None
 

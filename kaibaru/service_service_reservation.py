@@ -447,6 +447,13 @@ def create_service_reservation(club, payload, user=None):
                 now=now,
                 user=user,
             )
+            if getattr(reservation, "_reopened", False):
+                return {
+                    "success": True,
+                    "paid": True,
+                    "requires_checkout": False,
+                    "reservation_id": reservation.id,
+                }, None
             start_token = reservation.start_token
             resume_checkout = (
                 reservation.status == ServiceReservation.Status.UNPAID
@@ -620,12 +627,16 @@ def _save_not_started(
     user=None,
     price_name=None,
 ):
-    existing = (
-        ServiceReservation.objects
-        .select_for_update()
-        .filter(reservation_key=reservation_key)
-        .first()
+    from .reservation_cancel import (
+        lock_reservation_for_booking,
+        settle_canceled_card,
     )
+
+    existing = settle_canceled_card(
+        lock_reservation_for_booking(ServiceReservation, reservation_key)
+    )
+    if existing is not None and getattr(existing, "_reopened", False):
+        return existing
     if existing:
         if (
             existing.status == ServiceReservation.Status.PAID

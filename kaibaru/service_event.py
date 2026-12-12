@@ -412,12 +412,16 @@ class EventReservationService:
             )
             pays_at_venue = method == "cash"
 
-            existing = (
-                EventReservation.objects
-                .select_for_update()
-                .filter(reservation_key=reservation_key)
-                .first()
+            from .reservation_cancel import (
+                lock_reservation_for_booking,
+                settle_canceled_card,
             )
+
+            existing = settle_canceled_card(
+                lock_reservation_for_booking(EventReservation, reservation_key)
+            )
+            if existing is not None and getattr(existing, "_reopened", False):
+                return _paid_result(existing)
 
             reused = False
             open_checkout = None
@@ -732,6 +736,8 @@ class EventReservationService:
                     terms_accepted=terms_accepted,
                     payment_method=payment_method,
                 )
+                if getattr(reservation, "_reopened", False):
+                    return _paid_result(reservation)
                 resume_checkout = (
                     reservation.status == EventReservation.Status.UNPAID
                     and hold_is_active(reservation, hold_cutoff_at())
@@ -903,12 +909,16 @@ def _save_visitor_reservation(
         amount,
     )
 
-    existing = (
-        EventReservation.objects
-        .select_for_update()
-        .filter(reservation_key=reservation_key)
-        .first()
+    from .reservation_cancel import (
+        lock_reservation_for_booking,
+        settle_canceled_card,
     )
+
+    existing = settle_canceled_card(
+        lock_reservation_for_booking(EventReservation, reservation_key)
+    )
+    if existing is not None and getattr(existing, "_reopened", False):
+        return existing.start_token, existing
 
     if existing:
         if existing.status == EventReservation.Status.PAID and not existing.canceled:

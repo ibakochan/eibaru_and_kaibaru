@@ -96,10 +96,12 @@
       {% else %}
         <p class="success">{% if english %}The booking is cancelled.{% else %}予約をキャンセルしました。{% endif %}</p>
       {% endif %}
-      {% if restore_url %}
-        <p>{% if english %}A link to undo this was sent to the email address on the booking.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。{% endif %}</p>
-      {% else %}
-        <p>{% if english %}Canceled card bookings cannot be restored. Please make a new booking if you still want to come.{% else %}カード払いでキャンセルした予約は取り消せません。必要なら新しく予約してください。{% endif %}</p>
+      {% if restore_url and is_card %}
+        <p>{% if english %}A link to undo this was sent to the email on the booking. You can undo it while the date hasn't passed and there's still room. Booking the same one again puts this booking back, and you won't be charged again. After a refund, you'll need to make a new booking.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。日付が過ぎておらず、まだ空きがあれば取り消せます。同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。返金されたあとは、新しく予約してください。{% endif %}</p>
+      {% elif restore_url %}
+        <p>{% if english %}A link to undo this was sent to the email on the booking. You can undo it while the date hasn't passed and there's still room.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。日付が過ぎておらず、まだ空きがあれば取り消せます。{% endif %}</p>
+      {% elif is_card %}
+        <p>{% if english %}This cancellation can't be undone because the date has passed or it's full.{% else %}日付が過ぎているか、満員のため、このキャンセルは取り消せません。{% endif %}</p>
       {% endif %}
       <a class="home" href="{{ home_url }}">{% if english %}Back to the club{% else %}ホームページに戻る{% endif %}</a>
     {% elif mode == "restored" %}
@@ -116,7 +118,7 @@
         <dt>{% if english %}Name{% else %}予約者{% endif %}</dt>
         <dd>{{ person_name }}</dd>
       </dl>
-      <p>{% if english %}Put this booking back, if there's still room?{% else %}この予約のキャンセルを取り消して、もう一度有効にしますか？{% endif %}</p>
+      <p>{% if english %}Put this booking back? This only works if the date hasn't passed and there's still room.{% else %}この予約のキャンセルを取り消しますか？日付が過ぎているとき、または満員のときは戻せません。{% endif %}</p>
       <form method="post">
         {% csrf_token %}
         <button class="restore" type="submit">{% if english %}Undo the cancellation{% else %}キャンセルを取り消す{% endif %}</button>
@@ -139,6 +141,14 @@
             Cancelling does not put that credit back.
             Cancel anyway, or go back to the club?
           </p>
+        {% elif is_card %}
+          <p>
+            Cancelling does not refund the card.
+            If you want a refund, ask the club to cancel it with a refund.
+            If you cancel it yourself, you can undo that later as long as the date hasn't passed and there's still room.
+            Booking the same one again puts this booking back, and you won't be charged again.
+            Once it has been refunded, you'll need to make a new booking.
+          </p>
         {% elif is_paid_amount %}
           <p>
             Cancelling this booking does not refund it.
@@ -157,6 +167,14 @@
             この予約はチケットで行われています。
             キャンセルしても、使用したチケットは戻りません。
             キャンセルを続けますか？それともホームページに戻りますか？
+          </p>
+        {% elif is_card %}
+          <p>
+            この予約をキャンセルしても、カードへの返金は行われません。
+            返金を希望する場合は、クラブに返金付きのキャンセルを依頼してください。
+            自分でキャンセルした場合は、日付が過ぎておらず、まだ空きがあれば、あとから取り消せます。
+            同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。
+            返金されたあとは、新しく予約してください。
           </p>
         {% elif is_paid_amount %}
           <p>

@@ -115,6 +115,11 @@ def cancel_my_service_reservation(club, user, reservation_id):
         if not ok:
             raise MyServiceReservationError(detail, 400)
 
+        from .reservation_cancel import REFUND_IN_PROGRESS_CANCEL, refund_in_progress
+
+        if refund_in_progress(reservation):
+            raise MyServiceReservationError(REFUND_IN_PROGRESS_CANCEL, 400)
+
         reservation.canceled = True
         reservation.save(update_fields=["canceled"])
         reservation_id = reservation.id

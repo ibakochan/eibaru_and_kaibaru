@@ -6,7 +6,7 @@ Canceling one from the club is a refund, not a plain cancel.
 
 from __future__ import annotations
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .cash_reservations import (
@@ -329,13 +329,34 @@ def _cancel(reservation):
     reservation.save(update_fields=["canceled"])
 
 
+def _undo_card_cancel(reservation):
+    """A card the booker canceled can come back unless a refund has started, the date has passed, or the time is full."""
+    if not _is_card_charge(reservation):
+        return
+    from .reservation_cancel import (
+        REFUND_IN_PROGRESS_UNDO,
+        refund_in_progress,
+        restore_block_reason,
+    )
+
+    if refund_in_progress(reservation):
+        raise CashReservationError(REFUND_IN_PROGRESS_UNDO)
+    reason = restore_block_reason(reservation)
+    if reason:
+        raise CashReservationError(reason)
+
+
 def _restore(reservation):
     if not reservation.canceled:
         return
-    # Restoring may collide with another booking on the same worker/slot.
-    # Keep it simple: allow restore; slot checks happen on new bookings.
+    _undo_card_cancel(reservation)
+    from .reservation_cancel import restore_open_reservation_key
+
     reservation.canceled = False
-    reservation.save(update_fields=["canceled"])
+    update_fields = ["canceled"]
+    if restore_open_reservation_key(reservation):
+        update_fields.append("reservation_key")
+    _save_fields(reservation, update_fields)
 
 
 def reopen_still_allowed(reservation, today=None):
@@ -352,6 +373,8 @@ def _reopen(reservation, today=None):
     """
     if getattr(reservation, "refunded_at", None):
         raise CashReservationError("返金した予約は元に戻せません。")
+    if reservation.canceled:
+        _undo_card_cancel(reservation)
 
     if not reopen_still_allowed(reservation, today):
         raise CashReservationError("予約日の翌日以降は、戻せません。")
@@ -371,13 +394,27 @@ def _reopen(reservation, today=None):
     if reservation.canceled:
         reservation.canceled = False
         update_fields.append("canceled")
+        from .reservation_cancel import restore_open_reservation_key
+
+        if restore_open_reservation_key(reservation):
+            update_fields.append("reservation_key")
     if reservation.no_show:
         reservation.no_show = False
         update_fields.append("no_show")
     if cash_paid:
         reservation.paid_at = None
         update_fields.append("paid_at")
-    reservation.save(update_fields=update_fields)
+    _save_fields(reservation, update_fields)
+
+
+def _save_fields(reservation, update_fields):
+    from .reservation_cancel import KEY_TAKEN
+
+    try:
+        with transaction.atomic():
+            reservation.save(update_fields=update_fields)
+    except IntegrityError:
+        raise CashReservationError(KEY_TAKEN) from None
 
 
 def _run_service_cash_action(reservation, action):

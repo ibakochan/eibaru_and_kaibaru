@@ -444,6 +444,8 @@ def _refund_ticket(reservation):
 
 
 def _mark_refunded(reservation, stripe_refund_id=None):
+    from .reservation_cancel import release_card_reservation_key
+
     if reservation.refunded_at is None:
         reservation.refunded_at = timezone.now()
     reservation.canceled = True
@@ -451,6 +453,8 @@ def _mark_refunded(reservation, stripe_refund_id=None):
     if stripe_refund_id:
         reservation.stripe_refund_id = stripe_refund_id
         update_fields.append("stripe_refund_id")
+    if release_card_reservation_key(reservation):
+        update_fields.append("reservation_key")
     reservation.save(update_fields=update_fields)
 
 
@@ -718,8 +722,13 @@ class ReservationRefundReconciler:
             if not _refund_is_due(reservation, cutoff):
                 return "skipped"
             if reservation.refunded_at and not reservation.canceled:
+                from .reservation_cancel import release_card_reservation_key
+
                 reservation.canceled = True
-                reservation.save(update_fields=["canceled"])
+                update_fields = ["canceled"]
+                if release_card_reservation_key(reservation):
+                    update_fields.append("reservation_key")
+                reservation.save(update_fields=update_fields)
                 return "completed"
 
             observed_started_at = reservation.refund_started_at
@@ -816,8 +825,13 @@ class ReservationRefundReconciler:
             if reservation is None or not _refund_is_due(reservation, cutoff):
                 return "skipped"
             if reservation.refunded_at and not reservation.canceled:
+                from .reservation_cancel import release_card_reservation_key
+
                 reservation.canceled = True
-                reservation.save(update_fields=["canceled"])
+                update_fields = ["canceled"]
+                if release_card_reservation_key(reservation):
+                    update_fields.append("reservation_key")
+                reservation.save(update_fields=update_fields)
                 return "completed"
             observed_started_at = reservation.refund_started_at
 
@@ -912,8 +926,13 @@ class ReservationRefundReconciler:
             if reservation is None or not _refund_is_due(reservation, cutoff):
                 return "skipped"
             if reservation.refunded_at and not reservation.canceled:
+                from .reservation_cancel import release_card_reservation_key
+
                 reservation.canceled = True
-                reservation.save(update_fields=["canceled"])
+                update_fields = ["canceled"]
+                if release_card_reservation_key(reservation):
+                    update_fields.append("reservation_key")
+                reservation.save(update_fields=update_fields)
                 return "completed"
             observed_started_at = reservation.refund_started_at
 

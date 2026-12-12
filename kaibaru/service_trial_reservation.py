@@ -107,6 +107,19 @@ class TrialReservationService:
                 token, reservation_ids = _save_trial_reservations(
                     **prepared
                 )
+                from .reservation_cancel import reopened_paid_card
+
+                saved = list(
+                    Reservation.objects.filter(id__in=reservation_ids)
+                )
+                if reopened_paid_card(saved):
+                    return {
+                        "reservation_id": reservation_ids[0],
+                        "reservation_ids": reservation_ids,
+                        "success": True,
+                        "paid": True,
+                        "requires_checkout": False,
+                    }
                 open_rows = _open_checkout_rows(reservation_ids)
                 resume_checkout = bool(open_rows)
                 if resume_checkout and not all(
@@ -656,12 +669,17 @@ def _save_trial_reservations(
     created_ids = []
 
     for person, key in zip(people, keys):
-        existing = (
-            Reservation.objects
-            .select_for_update()
-            .filter(reservation_key=key)
-            .first()
+        from .reservation_cancel import (
+            lock_reservation_for_booking,
+            settle_canceled_card,
         )
+
+        existing = settle_canceled_card(
+            lock_reservation_for_booking(Reservation, key)
+        )
+        if existing is not None and getattr(existing, "_reopened", False):
+            created_ids.append(existing.id)
+            continue
         if existing is not None:
             if (
                 existing.status == Reservation.Status.PAID
