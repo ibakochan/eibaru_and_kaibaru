@@ -91,16 +91,18 @@
       <h1>{% if english %}Cancelled{% else %}キャンセルしました{% endif %}</h1>
       {% if uses_ticket %}
         <p class="success">{% if english %}The booking is cancelled. The class credit is not returned.{% else %}予約をキャンセルしました。使用したチケットは戻りません。{% endif %}</p>
-      {% elif is_paid_amount %}
-        <p class="success">{% if english %}The booking is cancelled. It has not been refunded.{% else %}予約をキャンセルしました。返金は行われていません。{% endif %}</p>
+      {% elif is_cash %}
+        <p class="success">{% if english %}The booking is cancelled. You pay at the club, so nothing was charged here.{% else %}予約をキャンセルしました。現地払いなので、ここで引き落とされた金額はありません。{% endif %}</p>
       {% else %}
         <p class="success">{% if english %}The booking is cancelled.{% else %}予約をキャンセルしました。{% endif %}</p>
       {% endif %}
       {% if restore_url and is_card %}
         <p>{% if english %}A link to undo this was sent to the email on the booking. You can undo it while the date hasn't passed and there's still room. Booking the same one again puts this booking back, and you won't be charged again. After a refund, you'll need to make a new booking.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。日付が過ぎておらず、まだ空きがあれば取り消せます。同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。返金されたあとは、新しく予約してください。{% endif %}</p>
+      {% elif restore_url and uses_ticket %}
+        <p>{% if english %}A link to undo this was sent to the email on the booking. You can undo it while the date hasn't passed and there's still room. Booking the same class again puts this booking back, and it won't use another class credit. If the club returns the credit, you'll need to make a new booking.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。日付が過ぎておらず、まだ空きがあれば取り消せます。同じ予約をもう一度しても、チケットは追加で使われず、この予約が戻ります。チケットが戻されたあとは、新しく予約してください。{% endif %}</p>
       {% elif restore_url %}
-        <p>{% if english %}A link to undo this was sent to the email on the booking. You can undo it while the date hasn't passed and there's still room.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。日付が過ぎておらず、まだ空きがあれば取り消せます。{% endif %}</p>
-      {% elif is_card %}
+        <p>{% if english %}A link to undo this was sent to the email on the booking. You can undo it while the date hasn't passed and there's still room. Booking the same one again puts this booking back.{% else %}キャンセルを取り消すリンクを、予約時のメールアドレスへ送りました。日付が過ぎておらず、まだ空きがあれば取り消せます。同じ予約をもう一度すると、この予約が戻ります。{% endif %}</p>
+      {% elif is_card or uses_ticket %}
         <p>{% if english %}This cancellation can't be undone because the date has passed or it's full.{% else %}日付が過ぎているか、満員のため、このキャンセルは取り消せません。{% endif %}</p>
       {% endif %}
       <a class="home" href="{{ home_url }}">{% if english %}Back to the club{% else %}ホームページに戻る{% endif %}</a>
@@ -137,9 +139,11 @@
       {% if english %}
         {% if uses_ticket %}
           <p>
-            This booking used a class credit.
-            Cancelling does not put that credit back.
-            Cancel anyway, or go back to the club?
+            Cancelling does not return the class credit.
+            If you want it back, ask the club to return it.
+            If you cancel it yourself, you can undo that later as long as the date hasn't passed and there's still room.
+            Booking the same class again puts this booking back, and it won't use another credit.
+            If the club returns the credit, you'll need to make a new booking.
           </p>
         {% elif is_card %}
           <p>
@@ -149,24 +153,27 @@
             Booking the same one again puts this booking back, and you won't be charged again.
             Once it has been refunded, you'll need to make a new booking.
           </p>
-        {% elif is_paid_amount %}
+        {% elif is_cash %}
           <p>
-            Cancelling this booking does not refund it.
-            If you want a refund, ask the club owner to cancel it with a refund.
-            Cancel anyway, or go back to the club?
+            You pay at the club, so cancelling doesn't involve a refund.
+            You can undo it later if the date hasn't passed and there's still room.
+            Booking the same one again puts this booking back.
           </p>
         {% else %}
           <p>
-            This will cancel the booking.
-            You can cancel it, or go back to the club.
+            This cancels the booking.
+            You can undo it later if the date hasn't passed and there's still room.
+            Booking the same one again puts it back.
           </p>
         {% endif %}
       {% else %}
         {% if uses_ticket %}
           <p>
-            この予約はチケットで行われています。
-            キャンセルしても、使用したチケットは戻りません。
-            キャンセルを続けますか？それともホームページに戻りますか？
+            この予約をキャンセルしても、使用したチケットは戻りません。
+            チケットを戻してほしい場合は、クラブに返却を依頼してください。
+            自分でキャンセルした場合は、日付が過ぎておらず、まだ空きがあれば、あとから取り消せます。
+            同じ予約をもう一度しても、チケットは追加で使われず、この予約が戻ります。
+            チケットが戻されたあとは、新しく予約してください。
           </p>
         {% elif is_card %}
           <p>
@@ -176,16 +183,17 @@
             同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。
             返金されたあとは、新しく予約してください。
           </p>
-        {% elif is_paid_amount %}
+        {% elif is_cash %}
           <p>
-            この予約をキャンセルしても返金は行われません。
-            返金を希望する場合は、クラブのオーナーに返金付きのキャンセルを依頼してください。
-            キャンセルを続けますか？それともホームページに戻りますか？
+            この予約は現地払いです。キャンセルしても返金はありません。
+            日付が過ぎておらず、まだ空きがあれば、あとから取り消せます。
+            同じ予約をもう一度すると、この予約が戻ります。
           </p>
         {% else %}
           <p>
             この予約をキャンセルします。
-            キャンセルを続けるか、ホームページに戻ってください。
+            日付が過ぎておらず、まだ空きがあれば、あとから取り消せます。
+            同じ予約をもう一度すると、この予約が戻ります。
           </p>
         {% endif %}
       {% endif %}

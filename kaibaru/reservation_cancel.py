@@ -74,6 +74,11 @@ def is_card_charge(reservation):
     return method == "stripe" and amount > 0
 
 
+def is_ticket_booking(reservation):
+    method = (getattr(reservation, "payment_method", None) or "").strip()
+    return method == "ticket"
+
+
 REFUND_IN_PROGRESS_CANCEL = "返金の処理中のため、キャンセルできません。"
 REFUND_IN_PROGRESS_UNDO = "返金の処理中のため、キャンセルを取り消せません。"
 KEY_TAKEN = "この日時はすでに別の予約で埋まっています。"
@@ -86,14 +91,15 @@ def refund_in_progress(reservation):
 
 
 def release_card_reservation_key(reservation):
-    """Move a refunded card booking off the open key so a new row can use it.
+    """Move a refunded card or ticket booking off the open key so a new row can use it.
 
     A cancellation the booker makes, with no refund, keeps the key so the
-    same row can be undone. The refunded row keeps its id, payment, and refund.
+    same row can be undone. The refunded row keeps its id, payment, and refund,
+    and is not reused.
     """
     if reservation is None or not getattr(reservation, "pk", None):
         return False
-    if not is_card_charge(reservation):
+    if not is_card_charge(reservation) and not is_ticket_booking(reservation):
         return False
     key = reservation.reservation_key or ""
     suffix = f":closed:{reservation.id}"
@@ -124,12 +130,12 @@ def _save_key_change(reservation, fields):
 
 
 def lock_reservation_for_booking(model, reservation_key):
-    """The open booking, or a card the booker canceled that still belongs to this key.
+    """The open booking, or a card or ticket the booker canceled that still belongs to this key.
 
     A refund moves the key aside, so a refunded row is not returned and a new
     booking can be created. A self-cancel keeps the key. Rows already moved
     aside before that change are still found here, so booking again undoes
-    the cancellation instead of charging the card a second time.
+    the cancellation instead of charging again or spending another ticket.
     """
     existing = (
         model.objects.select_for_update()
@@ -156,7 +162,8 @@ def lock_reservation_for_booking(model, reservation_key):
     paid = [
         row
         for row in matched
-        if is_card_charge(row) and (getattr(row, "status", None) or "") == "paid"
+        if (is_card_charge(row) or is_ticket_booking(row))
+        and (getattr(row, "status", None) or "") == "paid"
     ]
     if len(paid) == 1:
         return paid[0]
@@ -164,15 +171,15 @@ def lock_reservation_for_booking(model, reservation_key):
 
 
 def settle_canceled_card(existing):
-    """What to do when a booking finds a canceled card row on the open key.
+    """What to do when a booking finds a canceled card or ticket row on the open key.
 
-    A refunded row gives up the key and the caller creates a new booking.
-    A row the booker canceled, with no refund, is turned back on. That is
-    the same as undoing the cancellation, and it does not start a new charge.
+    A refunded row gives up the key and is left as history. The caller creates
+    a new booking. A row the booker canceled, with no refund, is turned back
+    on. That does not start a new charge or spend another ticket.
     """
     if existing is None or not existing.canceled:
         return existing
-    if not is_card_charge(existing):
+    if not is_card_charge(existing) and not is_ticket_booking(existing):
         return existing
     if getattr(existing, "refunded_at", None):
         if release_card_reservation_key(existing):
@@ -214,13 +221,12 @@ def reservation_kind(reservation):
 
 
 def _restore_closed_kind(reservation):
-    """Tickets and refunded bookings stay canceled. A card the booker canceled can be undone."""
+    """A refunded booking stays canceled. A card or ticket the booker canceled can be undone."""
     if getattr(reservation, "refunded_at", None):
         return True
     if refund_in_progress(reservation):
         return True
-    method = (getattr(reservation, "payment_method", None) or "").strip()
-    return method == "ticket"
+    return False
 
 
 def owner_may_restore_free(reservation, user):
@@ -238,7 +244,7 @@ def owner_may_restore_free(reservation, user):
 
 
 def participant_restore_allowed_for_method(reservation):
-    """Cash, free, and unrefunded card bookings may be undone. Tickets and refunds stay canceled."""
+    """Cash, free, and unrefunded card or ticket bookings may be undone. A refund stays canceled."""
     if getattr(reservation, "refunded_at", None):
         return False
     return not _restore_closed_kind(reservation)

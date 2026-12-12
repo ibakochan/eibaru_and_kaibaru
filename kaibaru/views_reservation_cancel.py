@@ -323,7 +323,8 @@ def _page_context(kind, reservation):
         title = reservation.event.title
         when_text = format_event_when(reservation.event, "en" if english else "ja")
 
-    uses_ticket = getattr(reservation, "payment_method", "") == "ticket"
+    method = (getattr(reservation, "payment_method", None) or "").strip()
+    uses_ticket = method == "ticket"
 
     return {
         "english": english,
@@ -333,6 +334,7 @@ def _page_context(kind, reservation):
         "person_name": reservation.full_name,
         "amount": reservation.amount,
         "is_paid_amount": reservation.amount > 0 and not uses_ticket,
+        "is_cash": method == "cash" and reservation.amount > 0,
         "uses_ticket": uses_ticket,
         "home_url": f"https://{club.subdomain}.kaibaru.jp/",
         "is_card": is_card_charge(reservation),

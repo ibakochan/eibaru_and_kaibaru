@@ -1749,6 +1749,17 @@ def send_visitor_reservation_confirmation_email(
                 f"Your booking is confirmed, and one class credit was used.\n\n"
             )
             payment_section = "Payment\n1 class credit\n\n"
+        elif reservation.payment_method == "cash":
+            subject = f"{club_name}: your booking is confirmed"
+            intro = (
+                f"Thanks for booking at {club_name}.\n"
+                f"You're confirmed. Pay at the club when you come.\n\n"
+            )
+            payment_section = (
+                f"Payment\n"
+                f"Amount: {amount_text}\n"
+                f"Pay at the club\n\n"
+            )
         else:
             subject = f"{club_name}: booking and payment confirmed"
             intro = (
@@ -1807,6 +1818,17 @@ def send_visitor_reservation_confirmation_email(
             payment_section = (
                 "■ お支払い\n"
                 "チケットを1枚使用\n\n"
+            )
+        elif reservation.payment_method == "cash":
+            subject = f"【{club_name}】ご予約確定のお知らせ"
+            intro = (
+                f"{club_name}へのご予約ありがとうございます。\n"
+                f"ご予約が確定しました。料金は来場時に、現地でお支払いください。\n\n"
+            )
+            payment_section = (
+                f"■ お支払い\n"
+                f"金額：{amount_text}\n"
+                f"お支払い方法：現地払い\n\n"
             )
         else:
             subject = (
@@ -2301,22 +2323,64 @@ def _restore_link(club, kind, reservation_id):
 
 
 def _cancel_notice(reservation, language="ja"):
+    method = (getattr(reservation, "payment_method", None) or "").strip()
+    try:
+        amount = int(getattr(reservation, "amount", 0) or 0)
+    except (TypeError, ValueError):
+        amount = 0
     if language == "en":
-        if getattr(reservation, "payment_method", "") == "ticket":
-            return "Cancelling here does not put the class credit back."
-        if reservation.amount > 0:
-            return "Cancelling a paid booking here does not refund it."
-        return "You can cancel a free booking from here too."
-    if getattr(reservation, "payment_method", "") == "ticket":
+        if method == "ticket":
+            return (
+                "Cancelling does not return the class credit. "
+                "You can undo it if the date hasn't passed and there's still room. "
+                "Booking the same class again puts this booking back, and it won't use another credit. "
+                "If the club returns the credit, you'll need to make a new booking."
+            )
+        if method == "stripe" and amount > 0:
+            return (
+                "Cancelling does not refund the card. "
+                "If you want a refund, ask the club. "
+                "You can undo a cancellation you make yourself if the date hasn't passed and there's still room. "
+                "Booking the same one again puts this booking back, and you won't be charged again. "
+                "After a refund, you'll need to make a new booking."
+            )
+        if method == "cash" and amount > 0:
+            return (
+                "You pay at the club, so cancelling doesn't involve a refund. "
+                "You can undo it if the date hasn't passed and there's still room. "
+                "Booking the same one again puts this booking back."
+            )
         return (
-            "こちらからキャンセルしても、使用したチケットは戻りません。"
+            "This booking is free. "
+            "You can undo a cancellation if the date hasn't passed and there's still room. "
+            "Booking the same one again puts it back."
         )
-    if reservation.amount > 0:
+    if method == "ticket":
         return (
-            "料金が発生している予約をこちらからキャンセルしても、"
-            "返金は行われません。"
+            "キャンセルしても、使用したチケットは戻りません。"
+            "日付が過ぎておらず、まだ空きがあれば取り消せます。"
+            "同じ予約をもう一度しても、チケットは追加で使われず、この予約が戻ります。"
+            "チケットが戻されたあとは、新しく予約してください。"
         )
-    return "無料の予約も、こちらからキャンセルできます。"
+    if method == "stripe" and amount > 0:
+        return (
+            "自分でキャンセルしても、カードへの返金は行われません。"
+            "返金はクラブに依頼してください。"
+            "日付が過ぎておらず、まだ空きがあれば取り消せます。"
+            "同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。"
+            "返金されたあとは、新しく予約してください。"
+        )
+    if method == "cash" and amount > 0:
+        return (
+            "現地払いのため、キャンセルしても返金はありません。"
+            "日付が過ぎておらず、まだ空きがあれば取り消せます。"
+            "同じ予約をもう一度すると、この予約が戻ります。"
+        )
+    return (
+        "この予約に料金は発生していません。"
+        "日付が過ぎておらず、まだ空きがあれば取り消せます。"
+        "同じ予約をもう一度すると、この予約が戻ります。"
+    )
 
 
 def _event_reply_to(club, recipient):
@@ -2460,6 +2524,7 @@ def send_event_reservation_confirmation_email(self, reservation_id):
     event = reservation.event
     club_name = club.title or club.subdomain or ("the club" if club_is_english(club) else "クラブ")
     is_free = reservation.amount == 0
+    is_cash = reservation.payment_method == "cash" and not is_free
     if is_free:
         subject = f"【{club_name}】イベント予約確定のお知らせ"
         intro = (
@@ -2469,6 +2534,17 @@ def send_event_reservation_confirmation_email(self, reservation_id):
         payment_section = (
             f"■ 料金\n"
             f"{reservation.price_name + ' ' if reservation.price_name else ''}無料\n\n"
+        )
+    elif is_cash:
+        subject = f"【{club_name}】イベント予約確定のお知らせ"
+        intro = (
+            f"{club_name}のイベント予約ありがとうございます。\n"
+            f"ご予約が確定しました。料金は来場時に、現地でお支払いください。\n\n"
+        )
+        payment_section = (
+            f"■ お支払い\n"
+            f"料金：{reservation.price_name + ' ' if reservation.price_name else ''}¥{reservation.amount:,}\n"
+            f"お支払い方法：現地払い\n\n"
         )
     else:
         subject = f"【{club_name}】イベント予約・お支払い完了のお知らせ"
@@ -2519,6 +2595,17 @@ def send_event_reservation_confirmation_email(self, reservation_id):
             payment_section = (
                 f"Price\n"
                 f"{(reservation.price_name + ' ') if reservation.price_name else ''}Free\n\n"
+            )
+        elif is_cash:
+            subject = f"[{club_name}] Your event booking is confirmed"
+            intro = (
+                f"Thanks for booking an event at {club_name}.\n"
+                f"You're confirmed. Pay at the club when you come.\n\n"
+            )
+            payment_section = (
+                f"Payment\n"
+                f"Price: {(reservation.price_name + ' ') if reservation.price_name else ''}¥{reservation.amount:,}\n"
+                f"Pay at the club\n\n"
             )
         else:
             subject = f"[{club_name}] Event booking paid"
@@ -2624,18 +2711,30 @@ def send_reservation_canceled_email(self, kind, reservation_id):
 
     if reservation.payment_method == "ticket":
         kept = "使用したチケットは戻りません。"
-    elif reservation.amount > 0:
-        kept = "お支払いに対する返金は行われません。"
+    elif reservation.payment_method == "cash" and reservation.amount > 0:
+        kept = "現地払いのため、返金はありません。"
+    elif reservation.payment_method == "stripe" and reservation.amount > 0:
+        kept = "カードへの返金は行われません。"
     else:
         kept = "この予約に料金は発生していません。"
 
-    from .reservation_cancel import is_card_charge, participant_may_restore
+    from .reservation_cancel import (
+        is_card_charge,
+        is_ticket_booking,
+        participant_may_restore,
+    )
 
     can_restore = participant_may_restore(reservation)
-    closed_for_good = (reservation.payment_method or "") == "ticket" or bool(
-        getattr(reservation, "refunded_at", None)
-    )
-    if can_restore and is_card_charge(reservation):
+    ticket = is_ticket_booking(reservation)
+    closed_for_good = bool(getattr(reservation, "refunded_at", None))
+    if can_restore and ticket:
+        restore_ja = (
+            "日付が過ぎておらず、まだ空きがあれば、次のリンクからキャンセルを取り消せます。\n"
+            "同じ予約をもう一度しても、チケットは追加で使われず、この予約が戻ります。\n"
+            "チケットが戻されたあとは、新しく予約してください。\n"
+            f"{_restore_link(club, kind, reservation.id)}\n\n"
+        )
+    elif can_restore and is_card_charge(reservation):
         restore_ja = (
             "日付が過ぎておらず、まだ空きがあれば、次のリンクからキャンセルを取り消せます。\n"
             "同じ予約をもう一度しても、新しい支払いは行われず、この予約が戻ります。\n"
@@ -2645,11 +2744,12 @@ def send_reservation_canceled_email(self, kind, reservation_id):
     elif can_restore:
         restore_ja = (
             "日付が過ぎておらず、まだ空きがあれば、次のリンクからキャンセルを取り消せます。\n"
+            "同じ予約をもう一度すると、この予約が戻ります。\n"
             f"{_restore_link(club, kind, reservation.id)}\n\n"
         )
     elif closed_for_good:
         restore_ja = "キャンセルした予約は取り消せません。必要なら新しく予約してください。\n\n"
-    elif is_card_charge(reservation):
+    elif is_card_charge(reservation) or ticket:
         restore_ja = "日付が過ぎているか、満員のため、このキャンセルは取り消せません。\n\n"
     else:
         restore_ja = ""
@@ -2667,8 +2767,10 @@ def send_reservation_canceled_email(self, kind, reservation_id):
     if club_is_english(club):
         if reservation.payment_method == "ticket":
             kept = "The class credit is not returned."
-        elif reservation.amount > 0:
-            kept = "This is not refunded."
+        elif reservation.payment_method == "cash" and reservation.amount > 0:
+            kept = "You pay at the club, so there is nothing to refund."
+        elif reservation.payment_method == "stripe" and reservation.amount > 0:
+            kept = "The card is not refunded."
         else:
             kept = "This booking had no charge."
         if kind == "lesson":
@@ -2688,7 +2790,14 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         else:
             when_text = format_event_when(reservation.event, "en")
             label = "Event"
-        if can_restore and is_card_charge(reservation):
+        if can_restore and ticket:
+            restore_en = (
+                "You can undo this while the date hasn't passed and there's still room:\n"
+                f"{_restore_link(club, kind, reservation.id)}\n"
+                "Booking the same class again puts this booking back, and it won't use another class credit. "
+                "If the club returns the credit, you'll need to make a new booking.\n\n"
+            )
+        elif can_restore and is_card_charge(reservation):
             restore_en = (
                 "You can undo this while the date hasn't passed and there's still room:\n"
                 f"{_restore_link(club, kind, reservation.id)}\n"
@@ -2698,14 +2807,15 @@ def send_reservation_canceled_email(self, kind, reservation_id):
         elif can_restore:
             restore_en = (
                 "You can undo this while the date hasn't passed and there's still room:\n"
-                f"{_restore_link(club, kind, reservation.id)}\n\n"
+                f"{_restore_link(club, kind, reservation.id)}\n"
+                "Booking the same one again puts this booking back.\n\n"
             )
         elif closed_for_good:
             restore_en = (
                 "This cancellation can't be undone. "
                 "Please make a new booking if you still want to come.\n\n"
             )
-        elif is_card_charge(reservation):
+        elif is_card_charge(reservation) or ticket:
             restore_en = (
                 "This cancellation can't be undone because the date has passed or it's full.\n\n"
             )
@@ -2969,7 +3079,8 @@ def send_service_reservation_confirmation_email(self, reservation_id):
         f"■ ご予約番号\n"
         f"{reservation.id}\n\n"
         f"予約をキャンセルする場合は、次のリンクを開いてください。\n"
-        f"{_cancel_link(club, 'service', reservation.id)}\n\n"
+        f"{_cancel_link(club, 'service', reservation.id)}\n"
+        f"{_cancel_notice(reservation)}\n\n"
         f"当日はお気をつけてお越しください。\n"
         f"{club_name}"
     )
@@ -3021,7 +3132,8 @@ def send_service_reservation_confirmation_email(self, reservation_id):
             f"Booking number\n"
             f"{reservation.id}\n\n"
             f"To cancel, open this link:\n"
-            f"{_cancel_link(club, 'service', reservation.id)}\n\n"
+            f"{_cancel_link(club, 'service', reservation.id)}\n"
+            f"{_cancel_notice(reservation, 'en')}\n\n"
             f"See you there.\n"
             f"{club_name}"
         )

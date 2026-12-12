@@ -824,7 +824,7 @@ class MemberReservationService:
                         now=now,
                     )
 
-                if rebooking or not TicketUsage.objects.filter(
+                if not TicketUsage.objects.filter(
                     reservation=reservation,
                     refunded_at__isnull=True,
                 ).exists():
