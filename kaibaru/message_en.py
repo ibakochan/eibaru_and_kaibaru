@@ -59,6 +59,7 @@ MESSAGE_EN = {
     "クラブのオーナーだけがワーカーを作成できます。": "Only the club owner can add a staff login.",
     "クラブのオーナーだけがワーカーを削除できます。": "Only the club owner can remove a staff login.",
     "クラブのオーナーだけがログインを紐づけできます。": "Only the club owner can link a login.",
+    "オーナーご自身が、ご自身のクラブに申し込む必要はありません。": "You don't need to sign up for your own club.",
     "クレジットカード契約が見つかりません。": "No card membership was found.",
     "クレジットカード契約の操作は、クレジットカード用の手続きから行ってください。": "Change a card membership from the card billing screen.",
     "コースが別のクラブのものです。": "That service belongs to another club.",
