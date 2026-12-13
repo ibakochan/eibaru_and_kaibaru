@@ -101,9 +101,30 @@ def lesson_upcoming(lesson):
     return {"dates": [by_date[key] for key in sorted(by_date)]}
 
 
+def _history_reservations(club):
+    """Bookings that belong on the paid / canceled list.
+
+    A pay-at-the-club booking is confirmed as soon as it is made, with
+    status paid and paid_at still empty. It stays on the lesson until
+    someone receives it, cancels it, or marks it absent.
+    """
+    open_cash = Q(
+        payment_method="cash",
+        amount__gt=0,
+        canceled=False,
+        no_show=False,
+        paid_at__isnull=True,
+    )
+    return Reservation.objects.filter(
+        club=club,
+        is_deleted=False,
+        status="paid",
+    ).exclude(open_cash)
+
+
 def reservation_months(club):
     rows = (
-        Reservation.objects.filter(club=club, is_deleted=False, status="paid")
+        _history_reservations(club)
         .annotate(year=ExtractYear("reservation_date"), month=ExtractMonth("reservation_date"))
         .values("year", "month")
         .annotate(count=Count("id"))
@@ -120,10 +141,7 @@ def reservation_months(club):
 
 def reservation_month(club, year, month, user=None):
     rows = (
-        Reservation.objects.filter(
-            club=club,
-            is_deleted=False,
-            status="paid",
+        _history_reservations(club).filter(
             reservation_date__year=year,
             reservation_date__month=month,
         )
