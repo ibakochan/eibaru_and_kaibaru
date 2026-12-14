@@ -2191,7 +2191,14 @@ class MemberSerializer(serializers.ModelSerializer):
                 club.members.all(),
             )
 
+        if not isinstance(members, (list, tuple)):
+            members = list(members)
         user_member = next((m for m in members if m.user_id == user.id), None)
+        household_instructor = any(
+            member.is_instructor
+            and (member.user_id == user.id or member.owner_id == user.id)
+            for member in members
+        )
 
         if instance.user == user:
             return data
@@ -2199,7 +2206,10 @@ class MemberSerializer(serializers.ModelSerializer):
         if instance.owner == user:
             return data
 
-        if user_member and (user_member.is_instructor or user_member.is_manager or club.owner_id == user.id):
+        if household_instructor or (
+            user_member
+            and (user_member.is_manager or club.owner_id == user.id)
+        ):
             return data
 
         for field in [
