@@ -4273,6 +4273,21 @@ class ParticipationViewSet(viewsets.ModelViewSet):
                 )
 
             today = timezone.localtime(timezone.now()).date()
+            from .models import LessonAbsence
+            from .service_lesson_attendance import attendance_day_block, models_lesson_or_day
+
+            block = attendance_day_block(lesson, today)
+            if block:
+                return Response({"detail": block}, status=status.HTTP_400_BAD_REQUEST)
+            if (
+                LessonAbsence.objects.filter(date=today, member__in=members)
+                .filter(models_lesson_or_day(lesson))
+                .exists()
+            ):
+                return Response(
+                    {"detail": "欠席の会員は出席にできません。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
             leveled_up_members = []
             created_members = []

@@ -626,7 +626,7 @@ def lesson_day_off(request):
 def lesson_absences_today(request, lesson_id):
     from .manager_permissions import has_permission
     from .models import LessonAbsence
-    from .service_lesson_attendance import models_absence_q
+    from .service_lesson_attendance import models_lesson_or_day
 
     lesson = Lesson.objects.filter(id=lesson_id).select_related("club").first()
     if lesson is None:
@@ -641,7 +641,7 @@ def lesson_absences_today(request, lesson_id):
         return JsonResponse({"detail": "許可なし"}, status=403)
     day = timezone.localdate()
     rows = LessonAbsence.objects.filter(date=day).filter(
-        models_absence_q(lesson)
+        models_lesson_or_day(lesson)
     ).select_related("member")
     return JsonResponse({
         "absences": [

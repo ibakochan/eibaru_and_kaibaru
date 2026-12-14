@@ -161,6 +161,26 @@ def member_is_absent(member, lesson, day):
     ).exists()
 
 
+def attendance_day_block(lesson, day):
+    """Why attendance cannot be taken on this Japan date, or None.
+
+    A weekly lesson opens only on its weekday. A one-day lesson opens only
+    on occurs_on. A canceled date stays closed.
+    """
+    from .service_instructor_sessions import is_lesson_canceled
+
+    occurs_on = getattr(lesson, "occurs_on", None)
+    if occurs_on is not None:
+        meets = occurs_on == day
+    else:
+        meets = lesson.weekday == day.weekday()
+    if not meets:
+        return "出席は、このレッスンがある日だけとれます。"
+    if is_lesson_canceled(lesson, day):
+        return "この日は休講のため、出席をとれません。"
+    return None
+
+
 def models_lesson_or_day(lesson):
     from django.db.models import Q
 
