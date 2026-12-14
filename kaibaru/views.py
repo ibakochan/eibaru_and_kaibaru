@@ -558,11 +558,11 @@ def my_lesson_schedule(request):
 def save_lesson_absence(request):
     from datetime import date as date_cls
 
-    from .service_lesson_attendance import member_can_manage, save_absences
+    from .service_lesson_attendance import can_file_absence, save_absences
 
     body = _json_body(request)
     member = Member.objects.filter(id=body.get("member_id")).select_related("club").first()
-    if member is None or not member_can_manage(request.user, member):
+    if member is None or not can_file_absence(request.user, member):
         return JsonResponse({"detail": "許可なし"}, status=403)
     lesson = None
     if not body.get("whole_day"):
@@ -586,12 +586,12 @@ def save_lesson_absence(request):
 @require_POST
 def delete_lesson_absence(request):
     from .models import LessonAbsence
-    from .service_lesson_attendance import member_can_manage
+    from .service_lesson_attendance import ABSENCE_UNDO_DENIED, can_undo_absence
 
     body = _json_body(request)
-    row = LessonAbsence.objects.filter(id=body.get("absence_id")).select_related("member").first()
-    if row is None or not member_can_manage(request.user, row.member):
-        return JsonResponse({"detail": "許可なし"}, status=403)
+    row = LessonAbsence.objects.filter(id=body.get("absence_id")).select_related("member", "member__club").first()
+    if row is None or not can_undo_absence(request.user, row.member):
+        return JsonResponse({"detail": ABSENCE_UNDO_DENIED}, status=403)
     if row.date < timezone.localdate():
         return JsonResponse({"detail": "過去の欠席は取り消せません。"}, status=400)
     row.delete()
@@ -656,12 +656,52 @@ def lesson_absences_today(request, lesson_id):
     })
 
 
+def _absence_record_lessons(member):
+    from datetime import timedelta
+
+    from .models import LessonDateCancel
+
+    today = timezone.localdate()
+    horizon = today + timedelta(days=370)
+    lessons = list(
+        member.expected_lessons.filter(section_id__isnull=False).order_by(
+            "weekday", "start_time", "id"
+        )
+    )
+    canceled = {}
+    if lessons:
+        for lesson_id, day in LessonDateCancel.objects.filter(
+            lesson__in=lessons,
+            date__gte=today,
+            date__lte=horizon,
+        ).values_list("lesson_id", "date"):
+            canceled.setdefault(lesson_id, []).append(day.isoformat())
+    return [
+        {
+            "id": lesson.id,
+            "title": lesson.title or "",
+            "weekday": lesson.weekday,
+            "start_time": lesson.start_time.strftime("%H:%M"),
+            "end_time": lesson.end_time.strftime("%H:%M"),
+            "occurs_on": lesson.occurs_on.isoformat() if lesson.occurs_on else None,
+            "canceled_dates": canceled.get(lesson.id, []),
+        }
+        for lesson in lessons
+    ]
+
+
 @login_required
 def member_absence_history(request):
     from datetime import date as date_cls
 
     from .manager_permissions import has_permission
-    from .service_lesson_attendance import absence_history, absence_span, member_can_manage
+    from .service_lesson_attendance import (
+        absence_history,
+        absence_span,
+        can_record_absence,
+        can_undo_absence,
+        member_can_manage,
+    )
 
     member = Member.objects.filter(id=request.GET.get("member_id")).select_related("club").first()
     if member is None:
@@ -670,15 +710,23 @@ def member_absence_history(request):
     instructor_here = Member.objects.filter(club=member.club, is_instructor=True).filter(
         models_user_or_owner(user)
     ).exists()
+    manager_here = Member.objects.filter(club=member.club, is_manager=True).filter(
+        models_user_or_owner(user)
+    ).exists()
     if (
         not member_can_manage(user, member)
         and member.club.owner_id != user.id
         and not has_permission(user, member.club, "lessons")
         and not has_permission(user, member.club, "members")
         and not instructor_here
+        and not manager_here
     ):
         return JsonResponse({"detail": "許可なし"}, status=403)
     payload = absence_history(member)
+    payload["can_undo"] = can_undo_absence(user, member)
+    payload["can_record"] = can_record_absence(user, member)
+    if payload["can_record"]:
+        payload["lessons"] = _absence_record_lessons(member)
     start_text = request.GET.get("from") or ""
     end_text = request.GET.get("until") or ""
     if start_text or end_text:

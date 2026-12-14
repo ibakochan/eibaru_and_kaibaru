@@ -58,6 +58,67 @@ def member_can_manage(user, member) -> bool:
     return member.user_id == user.id or member.owner_id == user.id
 
 
+def _on_member_account(user, member) -> bool:
+    return user.id == member.user_id or user.id == member.owner_id
+
+
+def _staff_member(user, club, *, instructor=False, manager=False):
+    from django.db.models import Q
+
+    role = {}
+    if instructor:
+        role["is_instructor"] = True
+    if manager:
+        role["is_manager"] = True
+    return Member.objects.filter(club=club, **role).filter(
+        Q(user=user) | Q(owner=user)
+    ).exists()
+
+
+def can_record_absence(user, member) -> bool:
+    """A teacher, manager, or the club owner can file an absence for a student."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    club = member.club
+    if club.owner_id == user.id:
+        return True
+    if _staff_member(user, club, manager=True):
+        return True
+    return _staff_member(user, club, instructor=True)
+
+
+def can_file_absence(user, member) -> bool:
+    """The member's own account can file, and so can staff."""
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if _on_member_account(user, member):
+        return True
+    return can_record_absence(user, member)
+
+
+def can_undo_absence(user, member) -> bool:
+    """The account that owns the member cannot take an absence back.
+
+    An instructor can, when that instructor is on a different account.
+    The club owner and a manager can, including for their own household.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    club = member.club
+    if club.owner_id == user.id:
+        return True
+    if _staff_member(user, club, manager=True):
+        return True
+    if _on_member_account(user, member):
+        return False
+    return _staff_member(user, club, instructor=True)
+
+
+ABSENCE_UNDO_DENIED = (
+    "この欠席を取り消せるのは、この会員とは別のアカウントの指導者、管理人、またはクラブオーナーです。"
+)
+
+
 def lesson_is_open_for_checkin(lesson, now):
     if lesson.occurs_on and lesson.occurs_on != now.date():
         return False
