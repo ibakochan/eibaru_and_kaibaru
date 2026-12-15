@@ -2206,9 +2206,8 @@ class MemberSerializer(serializers.ModelSerializer):
         if instance.owner == user:
             return data
 
-        if household_instructor or (
-            user_member
-            and (user_member.is_manager or club.owner_id == user.id)
+        if household_instructor or (club is not None and club.owner_id == user.id) or (
+            user_member and user_member.is_manager
         ):
             return data
 

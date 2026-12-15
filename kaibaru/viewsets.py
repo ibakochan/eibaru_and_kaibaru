@@ -4178,21 +4178,9 @@ class ParticipationViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        rows = Participation.objects.filter(lesson=lesson).values(
-            "id",
-            "member_id",
-            "lesson_id",
-            "last_participation_date",
-        )
-        return Response([
-            {
-                "id": row["id"],
-                "member": row["member_id"],
-                "lesson": row["lesson_id"],
-                "last_participation_date": row["last_participation_date"],
-            }
-            for row in rows
-        ])
+        from .level_progress import participation_rows_for_lesson
+
+        return Response(participation_rows_for_lesson(lesson))
 
     def get_member_stats(self, member):
         participations = member.participations.all()

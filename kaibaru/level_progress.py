@@ -278,6 +278,49 @@ def copy_join_request_levels(join_request, member):
         )
 
 
+def participation_rows_for_lesson(lesson):
+    """Attendance rows for one lesson, including counts and this lesson's level progress."""
+    from django.db.models import Prefetch
+
+    from .models import MemberLevel, Participation
+
+    systems = list(lesson.level_systems.all())
+    level_qs = MemberLevel.objects.select_related("level_system")
+    if systems:
+        level_qs = level_qs.filter(level_system__in=systems)
+    else:
+        level_qs = level_qs.none()
+    rows = (
+        Participation.objects.filter(lesson=lesson)
+        .select_related("member")
+        .prefetch_related(Prefetch("member__levels", queryset=level_qs))
+    )
+    payload = []
+    for row in rows:
+        day = row.last_participation_date
+        by_system = {level.level_system_id: level for level in row.member.levels.all()}
+        levels = []
+        for system in systems:
+            level = by_system.get(system.id)
+            if level is None:
+                continue
+            levels.append({
+                "name": system.name,
+                "level_name": rank_name(system, level.level),
+                "count": combined_counts(level).get(str(level.level), 0),
+            })
+        payload.append({
+            "id": row.id,
+            "member": row.member_id,
+            "lesson": row.lesson_id,
+            "last_participation_date": day.isoformat() if day else None,
+            "total_count": row.total_count,
+            "monthly_count": row.monthly_count,
+            "levels": levels,
+        })
+    return payload
+
+
 def record_level_progress(member, lesson):
     level_ups = []
     for system in lesson.level_systems.all():
