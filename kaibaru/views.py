@@ -492,7 +492,7 @@ def my_teacher_payslips(request):
 
 @login_required
 def my_lesson_schedule(request):
-    from .service_lesson_attendance import _account_members
+    from .service_lesson_attendance import _account_members, can_file_absence
 
     club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
     if club is None:
@@ -503,8 +503,22 @@ def my_lesson_schedule(request):
 
     today = timezone.localdate()
     horizon = today + timedelta(days=370)
+    requested = (request.GET.get("member_id") or "").strip()
+    if requested:
+        member = (
+            Member.objects.filter(id=requested, club=club, is_worker=False)
+            .prefetch_related("expected_lessons", "lesson_absences")
+            .first()
+        )
+        if member is None or not can_file_absence(request.user, member):
+            return JsonResponse({"detail": "許可なし"}, status=403)
+        source = [member]
+    else:
+        source = _account_members(request.user, club).prefetch_related(
+            "expected_lessons", "lesson_absences"
+        )
     members = []
-    for member in _account_members(request.user, club).prefetch_related("expected_lessons", "lesson_absences"):
+    for member in source:
         lessons = list(
             member.expected_lessons.filter(section_id__isnull=False).order_by("weekday", "start_time")
         )
