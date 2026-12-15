@@ -97,21 +97,16 @@ def can_file_absence(user, member) -> bool:
 
 
 def can_undo_absence(user, member) -> bool:
-    """The account that owns the member cannot take an absence back.
+    """Today and later absences can be removed by a teacher, manager, or the club owner.
 
-    An instructor can, when that instructor is on a different account.
-    The club owner and a manager can, including for their own household.
+    The member's own account cannot, including when that account's main member
+    or a submember is a teacher, a manager, or the club owner.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return False
-    club = member.club
-    if club.owner_id == user.id:
-        return True
-    if _staff_member(user, club, manager=True):
-        return True
     if _on_member_account(user, member):
         return False
-    return _staff_member(user, club, instructor=True)
+    return can_record_absence(user, member)
 
 
 ABSENCE_UNDO_DENIED = (

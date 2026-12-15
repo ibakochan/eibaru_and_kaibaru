@@ -199,7 +199,7 @@ MESSAGE_EN = {
     "許可されていません": "You don't have permission.",
     "許可なし": "You don't have permission.",
     "この欠席を取り消せるのは、この会員とは別のアカウントの指導者、管理人、またはクラブオーナーです。":
-        "Only a teacher on another account, a manager, or the club owner can undo this absence.",
+        "Only a teacher, a manager, or the club owner on another account can undo this absence.",
     "証明書の発行に失敗しました。": "The certificate could not be issued.",
     "詳細は項目の一覧で入力してください。": "Enter the details in the list of items.",
     "説明は4000文字以内にしてください。": "Keep the description to 4000 characters.",
