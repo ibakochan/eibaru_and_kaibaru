@@ -148,6 +148,63 @@ def open_checkin_lessons(club, now=None):
     return [lesson for lesson in lessons if lesson_is_open_for_checkin(lesson, now)]
 
 
+def checkin_lesson_choices(club, members, now=None):
+    """Open classes for this account, with who may attend and who already can't.
+
+    A class with a weekly roster is left out for members who are not on it.
+    Absence and attendance today are marked so the page can show them up front.
+    """
+    now = timezone.localtime(now or timezone.now())
+    today = now.date()
+    lessons = open_checkin_lessons(club, now)
+    member_ids = [member.id for member in members]
+    if not member_ids or not lessons:
+        return []
+    lesson_ids = [lesson.id for lesson in lessons]
+    whole_day = set()
+    specific = set()
+    for member_id, lesson_id in LessonAbsence.objects.filter(
+        date=today,
+        member_id__in=member_ids,
+    ).values_list("member_id", "lesson_id"):
+        if lesson_id is None:
+            whole_day.add(member_id)
+        else:
+            specific.add((member_id, lesson_id))
+    attended = set(
+        Participation.objects.filter(
+            member_id__in=member_ids,
+            lesson_id__in=lesson_ids,
+            last_participation_date=today,
+        ).values_list("member_id", "lesson_id")
+    )
+    choices = []
+    for lesson in lessons:
+        allowed = [member.id for member in members if lesson_accepts_member(lesson, member)]
+        if not allowed:
+            continue
+        absent_ids = [
+            member_id
+            for member_id in allowed
+            if member_id in whole_day or (member_id, lesson.id) in specific
+        ]
+        attended_ids = [
+            member_id
+            for member_id in allowed
+            if (member_id, lesson.id) in attended and member_id not in set(absent_ids)
+        ]
+        choices.append({
+            "id": lesson.id,
+            "title": lesson.title,
+            "start_time": lesson.start_time.strftime("%H:%M"),
+            "end_time": lesson.end_time.strftime("%H:%M"),
+            "allowed_member_ids": allowed,
+            "absent_member_ids": absent_ids,
+            "attended_member_ids": attended_ids,
+        })
+    return choices
+
+
 def lesson_accepts_member(lesson, member) -> bool:
     roster = list(lesson.expected_members.all())
     if roster and all(row.id != member.id for row in roster):

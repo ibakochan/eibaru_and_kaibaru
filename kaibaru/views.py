@@ -409,7 +409,7 @@ def generate_attendance_qr(request):
 
 
 def attendance_qr_status(request):
-    from .service_lesson_attendance import _account_members, lesson_accepts_member, open_checkin_lessons
+    from .service_lesson_attendance import _account_members, checkin_lesson_choices
 
     code = request.GET.get("code") or ""
     club = Club.objects.filter(attendance_qr_token=code, is_deleted=False).first()
@@ -420,14 +420,7 @@ def attendance_qr_status(request):
     if request.user.is_authenticated:
         mine = list(_account_members(request.user, club))
         members = [{"id": member.id, "full_name": member.full_name} for member in mine]
-        for lesson in open_checkin_lessons(club):
-            if any(lesson_accepts_member(lesson, member) for member in mine):
-                lessons.append({
-                    "id": lesson.id,
-                    "title": lesson.title,
-                    "start_time": lesson.start_time.strftime("%H:%M"),
-                    "end_time": lesson.end_time.strftime("%H:%M"),
-                })
+        lessons = checkin_lesson_choices(club, mine)
     return JsonResponse({
         "club_name": club.title or club.subdomain or "",
         "enabled": True,
