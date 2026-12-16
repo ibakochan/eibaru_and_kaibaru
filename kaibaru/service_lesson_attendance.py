@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Lesson, LessonAbsence, LessonDateCancel, Member, Participation
+from .models import Lesson, LessonAbsence, LessonDateCancel, LessonTardy, Member, Participation
 from .service_instructor_sessions import is_lesson_canceled
 
 
@@ -93,6 +93,18 @@ def can_file_absence(user, member) -> bool:
         return False
     if _on_member_account(user, member):
         return True
+    return can_record_absence(user, member)
+
+
+def can_manage_tardy(user, member) -> bool:
+    """A teacher, manager, or the club owner can record a late arrival for someone else.
+
+    The member's own account cannot, including when that account has a teacher.
+    """
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if _on_member_account(user, member):
+        return False
     return can_record_absence(user, member)
 
 
@@ -565,7 +577,8 @@ def absence_span(member, start, end):
 
     A class that was off that day is left out of the counts and the time.
     Time is that class's start-to-end length, once per day it was scheduled.
-    Attended time is the scheduled time that was not marked absent.
+    Attended time is the scheduled time that was not marked absent, minus
+    minutes recorded as late. A late arrival on an absent day is ignored.
     """
     from datetime import timedelta
 
@@ -592,11 +605,20 @@ def absence_span(member, start, end):
     )
     whole_days = {row.date for row in absences if row.lesson_id is None}
     lesson_days = {(row.lesson_id, row.date) for row in absences if row.lesson_id}
+    tardies = {
+        (row.lesson_id, row.date): row.minutes
+        for row in LessonTardy.objects.filter(
+            member=member,
+            date__gte=start,
+            date__lte=end,
+        )
+    }
     per_lesson = []
     total_held = 0
     total_absent = 0
     absent_minutes = 0
     attended_minutes = 0
+    tardy_minutes = 0
     for lesson in lessons:
         held = 0
         absent = 0
@@ -609,7 +631,9 @@ def absence_span(member, start, end):
                     absent += 1
                     absent_minutes += length
                 else:
-                    attended_minutes += length
+                    late = min(tardies.get((lesson.id, day), 0), length)
+                    tardy_minutes += late
+                    attended_minutes += length - late
             day += timedelta(days=1)
         per_lesson.append({
             "lesson_id": lesson.id,
@@ -625,4 +649,42 @@ def absence_span(member, start, end):
         "absent": total_absent,
         "absent_minutes": absent_minutes,
         "attended_minutes": attended_minutes,
+        "tardy_minutes": tardy_minutes,
     }
+
+
+def save_tardy(member, lesson, day, minutes):
+    """Record how late a member was. The date cannot be after today."""
+    from django.db.models import Q
+
+    if lesson.club_id != member.club_id:
+        raise ValueError("レッスンが見つかりません。")
+    if not member.expected_lessons.filter(id=lesson.id).exists():
+        raise ValueError("このレッスンの予定に入っていません。")
+    if day > timezone.localdate():
+        raise ValueError("遅刻は、レッスンの当日か、それより後に記録できます。")
+    if not _meets(lesson, day):
+        raise ValueError("その日はこのレッスンがありません。")
+    if is_lesson_canceled(lesson, day):
+        raise ValueError("この日は休講です。")
+    absent = LessonAbsence.objects.filter(member=member, date=day).filter(
+        Q(lesson=lesson) | Q(lesson__isnull=True)
+    ).exists()
+    if absent:
+        raise ValueError("この日は欠席なので、遅刻にはできません。")
+    length = _lesson_minutes(lesson)
+    if length < 2:
+        raise ValueError("このレッスンは遅刻を記録できる長さがありません。")
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        raise ValueError("遅刻の時間を選んでください。")
+    if minutes < 1 or minutes >= length:
+        raise ValueError("遅刻は1分から、レッスンの長さより1分短い時間までです。")
+    row, _created = LessonTardy.objects.update_or_create(
+        member=member,
+        lesson=lesson,
+        date=day,
+        defaults={"minutes": minutes},
+    )
+    return row

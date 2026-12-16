@@ -1581,6 +1581,33 @@ class LessonAbsence(models.Model):
         return f"{self.member_id} absent {self.date} {target}"
 
 
+class LessonTardy(models.Model):
+    """Minutes a member arrived after the start of one lesson on one date."""
+
+    member = models.ForeignKey(
+        "Member",
+        on_delete=models.CASCADE,
+        related_name="lesson_tardies",
+    )
+    lesson = models.ForeignKey(
+        "Lesson",
+        on_delete=models.CASCADE,
+        related_name="tardies",
+    )
+    date = models.DateField()
+    minutes = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (("member", "lesson", "date"),)
+        indexes = [
+            models.Index(fields=["member", "date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.member_id} late {self.minutes}m {self.date} {self.lesson_id}"
+
+
 class LessonDateStaff(models.Model):
     """Replacement instructors for one date of a recurring lesson.
 

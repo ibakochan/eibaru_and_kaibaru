@@ -492,17 +492,18 @@ def my_teacher_payslips(request):
 
 @login_required
 def my_lesson_schedule(request):
-    from .service_lesson_attendance import _account_members, can_file_absence
+    from .service_lesson_attendance import _account_members, can_file_absence, can_manage_tardy
 
     club = Club.objects.filter(subdomain=request.GET.get("subdomain"), is_deleted=False).first()
     if club is None:
         return JsonResponse({"detail": "クラブが見つかりません。"}, status=404)
     from datetime import timedelta
 
-    from .models import LessonDateCancel
+    from .models import LessonDateCancel, LessonTardy
 
     today = timezone.localdate()
     horizon = today + timedelta(days=370)
+    cancel_from = today - timedelta(days=400)
     requested = (request.GET.get("member_id") or "").strip()
     if requested:
         member = (
@@ -526,7 +527,7 @@ def my_lesson_schedule(request):
         if lessons:
             for lesson_id, day in LessonDateCancel.objects.filter(
                 lesson__in=lessons,
-                date__gte=today,
+                date__gte=cancel_from,
                 date__lte=horizon,
             ).values_list("lesson_id", "date"):
                 canceled.setdefault(lesson_id, []).append(day.isoformat())
@@ -550,12 +551,29 @@ def my_lesson_schedule(request):
             }
             for row in member.lesson_absences.filter(date__gte=today).order_by("date", "id")
         ]
+        manage_tardy = can_manage_tardy(request.user, member)
+        tardies = []
+        if manage_tardy:
+            tardies = [
+                {
+                    "id": row.id,
+                    "date": row.date.isoformat(),
+                    "lesson_id": row.lesson_id,
+                    "lesson_title": row.lesson.title if row.lesson_id else "",
+                    "minutes": row.minutes,
+                }
+                for row in LessonTardy.objects.filter(member=member)
+                .select_related("lesson")
+                .order_by("-date", "-id")[:200]
+            ]
         if lessons or absences:
             members.append({
                 "id": member.id,
                 "full_name": member.full_name,
                 "lessons": lesson_rows,
                 "absences": absences,
+                "can_manage_tardy": manage_tardy,
+                "tardies": tardies,
             })
     return JsonResponse({"members": members})
 
@@ -601,6 +619,45 @@ def delete_lesson_absence(request):
         return JsonResponse({"detail": ABSENCE_UNDO_DENIED}, status=403)
     if row.date < timezone.localdate():
         return JsonResponse({"detail": "過去の欠席は取り消せません。"}, status=400)
+    row.delete()
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def save_lesson_tardy(request):
+    from datetime import date as date_cls
+
+    from .service_lesson_attendance import can_manage_tardy, save_tardy
+
+    body = _json_body(request)
+    member = Member.objects.filter(id=body.get("member_id")).select_related("club").first()
+    if member is None or not can_manage_tardy(request.user, member):
+        return JsonResponse({"detail": "許可なし"}, status=403)
+    lesson = Lesson.objects.filter(id=body.get("lesson_id"), club_id=member.club_id).first()
+    if lesson is None:
+        return JsonResponse({"detail": "レッスンが見つかりません。"}, status=404)
+    try:
+        day = date_cls.fromisoformat(body.get("date") or "")
+    except ValueError:
+        return JsonResponse({"detail": "日付が正しくありません。"}, status=400)
+    try:
+        row = save_tardy(member, lesson, day, body.get("minutes"))
+    except ValueError as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
+    return JsonResponse({"id": row.id})
+
+
+@login_required
+@require_POST
+def delete_lesson_tardy(request):
+    from .models import LessonTardy
+    from .service_lesson_attendance import can_manage_tardy
+
+    body = _json_body(request)
+    row = LessonTardy.objects.filter(id=body.get("tardy_id")).select_related("member", "member__club").first()
+    if row is None or not can_manage_tardy(request.user, row.member):
+        return JsonResponse({"detail": "許可なし"}, status=403)
     row.delete()
     return JsonResponse({"ok": True})
 
