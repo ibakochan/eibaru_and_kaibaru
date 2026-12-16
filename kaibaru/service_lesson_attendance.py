@@ -549,11 +549,23 @@ def absence_history(member):
     }
 
 
+def _lesson_minutes(lesson) -> int:
+    start = lesson.start_time
+    end = lesson.end_time
+    if not start or not end:
+        return 0
+    minutes = (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+    if minutes < 0:
+        minutes += 24 * 60
+    return minutes
+
+
 def absence_span(member, start, end):
     """How many scheduled classes fell between two dates, and how many were absences.
 
-    A class that was off that day is left out of both numbers. The count is
-    one per class, not the length of the class.
+    A class that was off that day is left out of the counts and the time.
+    Time is that class's start-to-end length, once per day it was scheduled.
+    Attended time is the scheduled time that was not marked absent.
     """
     from datetime import timedelta
 
@@ -583,15 +595,21 @@ def absence_span(member, start, end):
     per_lesson = []
     total_held = 0
     total_absent = 0
+    absent_minutes = 0
+    attended_minutes = 0
     for lesson in lessons:
         held = 0
         absent = 0
+        length = _lesson_minutes(lesson)
         day = start
         while day <= end:
             if _meets(lesson, day) and (lesson.id, day) not in canceled:
                 held += 1
                 if day in whole_days or (lesson.id, day) in lesson_days:
                     absent += 1
+                    absent_minutes += length
+                else:
+                    attended_minutes += length
             day += timedelta(days=1)
         per_lesson.append({
             "lesson_id": lesson.id,
@@ -605,4 +623,6 @@ def absence_span(member, start, end):
         "lessons": per_lesson,
         "held": total_held,
         "absent": total_absent,
+        "absent_minutes": absent_minutes,
+        "attended_minutes": attended_minutes,
     }
