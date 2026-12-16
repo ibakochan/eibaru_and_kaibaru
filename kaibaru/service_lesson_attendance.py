@@ -96,16 +96,36 @@ def can_file_absence(user, member) -> bool:
     return can_record_absence(user, member)
 
 
-def can_manage_tardy(user, member) -> bool:
-    """A teacher, manager, or the club owner can record a late arrival for someone else.
+def _account_has_role(user, club_id, *, instructor=False, manager=False) -> bool:
+    from django.db.models import Q
 
-    The member's own account cannot, including when that account has a teacher.
+    role = {}
+    if instructor:
+        role["is_instructor"] = True
+    if manager:
+        role["is_manager"] = True
+    return Member.objects.filter(club_id=club_id, **role).filter(
+        Q(user_id=user.id) | Q(owner_id=user.id)
+    ).exists()
+
+
+def can_manage_tardy(user, member) -> bool:
+    """A teacher, manager, or the club owner can record a late arrival.
+
+    Someone can also record one for a member on their own account when that
+    account has at least one instructor, or a manager.
     """
     if not user or not getattr(user, "is_authenticated", False):
         return False
-    if _on_member_account(user, member):
-        return False
-    return can_record_absence(user, member)
+    club_id = member.club_id
+    on_account = user.id == member.user_id or user.id == member.owner_id
+    has_instructor = _account_has_role(user, club_id, instructor=True)
+    has_manager = _account_has_role(user, club_id, manager=True)
+    if on_account:
+        return has_instructor or has_manager
+    if member.club.owner_id == user.id or has_manager or has_instructor:
+        return True
+    return False
 
 
 def can_undo_absence(user, member) -> bool:
