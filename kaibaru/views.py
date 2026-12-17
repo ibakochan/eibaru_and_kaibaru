@@ -549,7 +549,9 @@ def my_lesson_schedule(request):
                 "lesson_id": row.lesson_id,
                 "reason": row.reason,
             }
-            for row in member.lesson_absences.filter(date__gte=today).order_by("date", "id")
+            for row in member.lesson_absences.filter(
+                date__gte=cancel_from, date__lte=horizon
+            ).order_by("date", "id")
         ]
         manage_tardy = can_manage_tardy(request.user, member)
         tardies = []

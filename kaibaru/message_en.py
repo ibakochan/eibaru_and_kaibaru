@@ -216,6 +216,8 @@ MESSAGE_EN = {
     "遅刻は、レッスンの当日か、それより後に記録できます。": "A late arrival can be recorded on the day of the class, or any day after.",
     "その日はこのレッスンがありません。": "This class does not meet that day.",
     "この日は休講です。": "This class is off that day.",
+    "その日は欠席か休講なので、追加できません。": "That day is already an absence or a cancellation, so nothing can be added.",
+    "この日は欠席の連絡が入っています。": "An absence is already filed for this day.",
     "この日は欠席なので、遅刻にはできません。": "This day is an absence, so it can't be marked late.",
     "このレッスンは遅刻を記録できる長さがありません。": "This class is too short to record a late arrival.",
     "遅刻の時間を選んでください。": "Choose how many minutes late.",

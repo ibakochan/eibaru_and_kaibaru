@@ -450,6 +450,9 @@ def cancel_lesson_date(lesson, day: date, note=""):
     )
     # A canceled date should not keep a staff replacement row.
     LessonDateStaff.objects.filter(lesson=lesson, date=day).delete()
+    from .service_lesson_attendance import drop_absences_for_canceled_lesson
+
+    drop_absences_for_canceled_lesson(lesson, day)
     return {
         "lesson_id": lesson.id,
         "date": cancel.date.isoformat(),

@@ -433,6 +433,7 @@ def cancel_club_day(club, day, note=""):
             defaults={"note": (note or "")[:200]},
         )
         LessonDateStaff.objects.filter(lesson=lesson, date=day).delete()
+        drop_absences_for_canceled_lesson(lesson, day)
         count += 1
     return count
 
@@ -449,38 +450,102 @@ def _lesson_meets_day(lesson, day):
     return lesson.weekday == day.weekday()
 
 
+def _store_absence(member, lesson, day, reason):
+    row = LessonAbsence.objects.filter(member=member, lesson=lesson, date=day).first()
+    if row is None:
+        return LessonAbsence.objects.create(
+            member=member,
+            lesson=lesson,
+            date=day,
+            reason=reason,
+        )
+    if row.reason != reason:
+        row.reason = reason
+        row.save(update_fields=["reason"])
+    return row
+
+
+def drop_absences_for_canceled_lesson(lesson, day):
+    """A canceled class is not an absence. Drop absences that covered only that class.
+
+    A whole-day absence is split into the member's other classes that still meet
+    that day, then the whole-day row is removed.
+    """
+    from .service_instructor_sessions import is_lesson_canceled
+
+    LessonAbsence.objects.filter(lesson=lesson, date=day).delete()
+    expected_ids = list(lesson.expected_members.values_list("id", flat=True))
+    if not expected_ids:
+        return
+    whole_rows = list(
+        LessonAbsence.objects.filter(
+            lesson__isnull=True,
+            date=day,
+            member_id__in=expected_ids,
+        )
+    )
+    if not whole_rows:
+        return
+    reasons = {}
+    for row in whole_rows:
+        reasons.setdefault(row.member_id, row.reason)
+    LessonAbsence.objects.filter(id__in=[row.id for row in whole_rows]).delete()
+    members = Member.objects.filter(id__in=reasons).prefetch_related("expected_lessons")
+    for member in members:
+        reason = reasons.get(member.id, "")
+        for other in member.expected_lessons.all():
+            if other.id == lesson.id or other.section_id is None:
+                continue
+            if not _meets(other, day) or is_lesson_canceled(other, day):
+                continue
+            if LessonAbsence.objects.filter(member=member, lesson=other, date=day).exists():
+                continue
+            LessonAbsence.objects.create(
+                member=member,
+                lesson=other,
+                date=day,
+                reason=reason,
+            )
+
+
 def save_absences(*, member, dates, lesson, reason):
+    from .service_instructor_sessions import is_lesson_canceled
+
     reason = (reason or "").strip()
     if len(reason) > 500:
         raise ValueError("理由は500文字以内で入力してください。")
     today = timezone.localdate()
-    expected = list(member.expected_lessons.all()) if lesson is None else []
+    expected = list(
+        member.expected_lessons.filter(section_id__isnull=False)
+    ) if lesson is None else []
     created = []
     for day in dates:
         if day < today:
             raise ValueError("過去の日は欠席にできません。")
-        if lesson is None and not any(_lesson_meets_day(row, day) for row in expected):
-            raise ValueError("その日に来る予定のレッスンはありません。")
-        if lesson is not None:
-            if lesson.occurs_on and lesson.occurs_on != day:
-                raise ValueError("そのレッスンはその日にはありません。")
-            if not lesson.occurs_on and lesson.weekday != day.weekday():
-                raise ValueError("そのレッスンはその曜日にはありません。")
-            if not lesson.expected_members.filter(id=member.id).exists():
-                raise ValueError("このレッスンの対象者だけが欠席を出せます。")
-        existing = LessonAbsence.objects.filter(member=member, lesson=lesson, date=day)
-        row = existing.first()
-        if row is None:
-            row = LessonAbsence.objects.create(
-                member=member,
-                lesson=lesson,
-                date=day,
-                reason=reason,
-            )
-        elif row.reason != reason:
-            row.reason = reason
-            row.save(update_fields=["reason"])
-        created.append(row)
+        if lesson is None:
+            meeting = [row for row in expected if _lesson_meets_day(row, day)]
+            if not meeting:
+                raise ValueError("その日に来る予定のレッスンはありません。")
+            open_lessons = [
+                row for row in meeting
+                if not is_lesson_canceled(row, day) and not member_is_absent(member, row, day)
+            ]
+            if not open_lessons:
+                raise ValueError("その日は欠席か休講なので、追加できません。")
+            for row in open_lessons:
+                created.append(_store_absence(member, row, day, reason))
+            continue
+        if lesson.occurs_on and lesson.occurs_on != day:
+            raise ValueError("そのレッスンはその日にはありません。")
+        if not lesson.occurs_on and lesson.weekday != day.weekday():
+            raise ValueError("そのレッスンはその曜日にはありません。")
+        if not lesson.expected_members.filter(id=member.id).exists():
+            raise ValueError("このレッスンの対象者だけが欠席を出せます。")
+        if is_lesson_canceled(lesson, day):
+            raise ValueError("この日は休講です。")
+        if member_is_absent(member, lesson, day):
+            raise ValueError("この日は欠席の連絡が入っています。")
+        created.append(_store_absence(member, lesson, day, reason))
     return created
 
 
