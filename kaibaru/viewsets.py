@@ -4799,6 +4799,11 @@ class ClubViewSet(viewsets.ModelViewSet):
                 to_attr="near_date_cancels",
             ),
             Prefetch(
+                "makeup_lessons",
+                queryset=Lesson.objects.filter(replaces_on__isnull=False),
+                to_attr="linked_makeups",
+            ),
+            Prefetch(
                 "date_cancels",
                 queryset=LessonDateCancel.objects.filter(
                     date__gte=start,

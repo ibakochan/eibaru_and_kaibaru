@@ -394,6 +394,8 @@ def _slot_taken(club, day, start, end, ignore_lesson_id=None):
 
 @transaction.atomic
 def create_makeup_lesson(source, day, start, end, replaces_on=None):
+    if day < timezone.localdate():
+        raise ValueError("振替は今日以降の日にしてください。")
     if end <= start:
         raise ValueError("終了時刻は開始より後にしてください。")
     if replaces_on is not None and Lesson.objects.filter(
@@ -452,6 +454,8 @@ def reschedule_canceled_lesson(source, canceled_day, makeup_day, start, end):
         raise ValueError("この日は休講ではありません。")
     if makeup_day == canceled_day:
         raise ValueError("振替は別の日にしてください。")
+    if makeup_day < timezone.localdate():
+        raise ValueError("振替は今日以降の日にしてください。")
     return create_makeup_lesson(
         source,
         makeup_day,

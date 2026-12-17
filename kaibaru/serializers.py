@@ -2301,6 +2301,7 @@ class LessonSerializer(serializers.ModelSerializer):
     instructor = serializers.SerializerMethodField()
     instructors = serializers.SerializerMethodField()
     near_substitution = serializers.SerializerMethodField()
+    near_cancel = serializers.SerializerMethodField()
     instructor_id = serializers.IntegerField(write_only=True, required=False, allow_null=True)
     instructor_ids = BlankableIdListField(
         write_only=True,
@@ -2361,6 +2362,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "instructor",
             "instructors",
             "near_substitution",
+            "near_cancel",
             "section_id",
             "instructor_id",
             "instructor_ids",
@@ -2414,6 +2416,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "reservation_catalog",
             "instructors",
             "near_substitution",
+            "near_cancel",
             "expected_member_ids",
             "canceled_dates",
             "makeup_source",
@@ -2675,6 +2678,38 @@ class LessonSerializer(serializers.ModelSerializer):
         from .service_instructor_sessions import near_lesson_substitution
 
         return near_lesson_substitution(obj)
+
+    def get_near_cancel(self, obj):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        start = timezone.localdate()
+        end = start + timedelta(days=6)
+        rows = getattr(obj, "near_date_cancels", None)
+        if rows is None:
+            from .models import LessonDateCancel
+
+            rows = LessonDateCancel.objects.filter(
+                lesson=obj,
+                date__gte=start,
+                date__lte=end,
+            ).order_by("date")
+        else:
+            rows = [row for row in rows if start <= row.date <= end]
+        row = min(rows, key=lambda item: item.date, default=None)
+        if row is None:
+            return None
+        makeups = getattr(obj, "linked_makeups", None)
+        if makeups is None:
+            makeups = obj.makeup_lessons.filter(replaces_on=row.date)
+        makeup = next((item for item in makeups if item.replaces_on == row.date), None)
+        payload = {"date": row.date.isoformat(), "note": row.note or ""}
+        if makeup is not None and makeup.occurs_on and makeup.occurs_on >= start:
+            payload["makeup_date"] = makeup.occurs_on.isoformat()
+            payload["makeup_start"] = makeup.start_time.strftime("%H:%M")
+            payload["makeup_end"] = makeup.end_time.strftime("%H:%M")
+        return payload
 
     def get_total_participation(self, obj):
         annotated = getattr(obj, "annotated_total_participation", None)
