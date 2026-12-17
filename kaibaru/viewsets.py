@@ -4111,7 +4111,11 @@ class LessonViewSet(viewsets.ModelViewSet):
                 payload["makeup_lesson_id"] = created.id
             return Response(payload)
         if action_name == "reschedule":
-            from .service_lesson_attendance import _clock_time, reschedule_canceled_lesson
+            from .service_lesson_attendance import (
+                _clock_time,
+                move_makeup_lesson,
+                reschedule_canceled_lesson,
+            )
 
             makeup = request.data.get("makeup") or {}
             if isinstance(makeup, str) and makeup.strip():
@@ -4119,12 +4123,18 @@ class LessonViewSet(viewsets.ModelViewSet):
                 makeup = json.loads(makeup)
             try:
                 makeup_day = date_cls.fromisoformat(makeup.get("date") or "")
-                created = reschedule_canceled_lesson(
-                    lesson,
-                    day_value,
-                    makeup_day,
-                    _clock_time(makeup.get("start_time")),
-                    _clock_time(makeup.get("end_time")),
+                start = _clock_time(makeup.get("start_time"))
+                end = _clock_time(makeup.get("end_time"))
+                already = Lesson.objects.filter(
+                    makeup_source=lesson,
+                    replaces_on=day_value,
+                ).exists()
+                created = (
+                    move_makeup_lesson(lesson, day_value, makeup_day, start, end)
+                    if already
+                    else reschedule_canceled_lesson(
+                        lesson, day_value, makeup_day, start, end
+                    )
                 )
             except (KeyError, TypeError, ValueError) as exc:
                 return Response({"detail": str(exc) or "振替を作れませんでした。"}, status=400)

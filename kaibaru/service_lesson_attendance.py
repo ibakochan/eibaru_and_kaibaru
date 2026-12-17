@@ -448,6 +448,33 @@ def create_makeup_lesson(source, day, start, end, replaces_on=None):
     return makeup
 
 
+def move_makeup_lesson(source, canceled_day, makeup_day, start, end):
+    """Move an existing one-off makeup onto another day and time."""
+    makeup = (
+        Lesson.objects.filter(makeup_source=source, replaces_on=canceled_day)
+        .order_by("id")
+        .first()
+    )
+    if makeup is None:
+        raise ValueError("この休講の振替はありません。")
+    if not is_lesson_canceled(source, canceled_day):
+        raise ValueError("この日は休講ではありません。")
+    if makeup_day == canceled_day:
+        raise ValueError("振替は別の日にしてください。")
+    if makeup_day < timezone.localdate():
+        raise ValueError("振替は今日以降の日にしてください。")
+    if end <= start:
+        raise ValueError("終了時刻は開始より後にしてください。")
+    if _slot_taken(source.club, makeup_day, start, end, ignore_lesson_id=makeup.id):
+        raise ValueError("その時間には別のレッスンがあります。")
+    makeup.occurs_on = makeup_day
+    makeup.weekday = makeup_day.weekday()
+    makeup.start_time = start
+    makeup.end_time = end
+    makeup.save(update_fields=["occurs_on", "weekday", "start_time", "end_time"])
+    return makeup
+
+
 def reschedule_canceled_lesson(source, canceled_day, makeup_day, start, end):
     """Turn one canceled date of a lesson into a one-off class on another day."""
     if not is_lesson_canceled(source, canceled_day):

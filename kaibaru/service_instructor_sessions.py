@@ -562,6 +562,7 @@ def _cancel_payload(row, makeups):
         "rescheduled": makeup is not None,
     }
     if makeup is not None and makeup.occurs_on:
+        payload["makeup_lesson_id"] = makeup.id
         payload["makeup_date"] = makeup.occurs_on.isoformat()
         payload["makeup_start"] = makeup.start_time.strftime("%H:%M")
         payload["makeup_end"] = makeup.end_time.strftime("%H:%M")
