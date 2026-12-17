@@ -352,6 +352,29 @@ def times_overlap(start_a, end_a, start_b, end_b) -> bool:
     return start_a < end_b and start_b < end_a
 
 
+def meetings_on_day(club, day):
+    """Lessons that still meet on this date, earliest first."""
+    rows = []
+    lessons = Lesson.objects.filter(club=club, section_id__isnull=False).order_by(
+        "start_time", "id"
+    )
+    for lesson in lessons:
+        if lesson.occurs_on:
+            if lesson.occurs_on != day:
+                continue
+        elif lesson.weekday != day.weekday():
+            continue
+        if is_lesson_canceled(lesson, day):
+            continue
+        rows.append({
+            "id": lesson.id,
+            "title": lesson.title or "レッスン",
+            "start_time": lesson.start_time.strftime("%H:%M"),
+            "end_time": lesson.end_time.strftime("%H:%M"),
+        })
+    return rows
+
+
 def _slot_taken(club, day, start, end, ignore_lesson_id=None):
     lessons = Lesson.objects.filter(
         club=club, section_id__isnull=False
@@ -370,10 +393,15 @@ def _slot_taken(club, day, start, end, ignore_lesson_id=None):
 
 
 @transaction.atomic
-def create_makeup_lesson(source, day, start, end):
+def create_makeup_lesson(source, day, start, end, replaces_on=None):
     if end <= start:
         raise ValueError("終了時刻は開始より後にしてください。")
-    if _slot_taken(source.club, day, start, end, ignore_lesson_id=source.id):
+    if replaces_on is not None and Lesson.objects.filter(
+        makeup_source=source,
+        replaces_on=replaces_on,
+    ).exists():
+        raise ValueError("この休講はすでに振替済みです。")
+    if _slot_taken(source.club, day, start, end):
         raise ValueError("その時間には別のレッスンがあります。")
     makeup = Lesson.objects.create(
         club=source.club,
@@ -401,6 +429,7 @@ def create_makeup_lesson(source, day, start, end):
         instructor_fee=source.instructor_fee,
         occurs_on=day,
         makeup_source=source,
+        replaces_on=replaces_on,
     )
     makeup.reservation_menu_customized = source.reservation_menu_customized
     makeup.save(update_fields=["reservation_menu_customized"])
@@ -415,6 +444,21 @@ def create_makeup_lesson(source, day, start, end):
     if instructor_ids:
         set_default_instructors(makeup, instructor_ids)
     return makeup
+
+
+def reschedule_canceled_lesson(source, canceled_day, makeup_day, start, end):
+    """Turn one canceled date of a lesson into a one-off class on another day."""
+    if not is_lesson_canceled(source, canceled_day):
+        raise ValueError("この日は休講ではありません。")
+    if makeup_day == canceled_day:
+        raise ValueError("振替は別の日にしてください。")
+    return create_makeup_lesson(
+        source,
+        makeup_day,
+        start,
+        end,
+        replaces_on=canceled_day,
+    )
 
 
 def cancel_club_day(club, day, note=""):

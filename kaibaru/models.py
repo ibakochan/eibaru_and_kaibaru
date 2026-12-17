@@ -1355,6 +1355,11 @@ class Lesson(models.Model):
         on_delete=models.SET_NULL,
         related_name="makeup_lessons",
     )
+    replaces_on = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Canceled date of makeup_source that this one-off lesson replaces.",
+    )
     expected_members = models.ManyToManyField(
         "Member",
         blank=True,
@@ -1478,6 +1483,14 @@ class Lesson(models.Model):
         if not self.reservation_menu_customized:
             self.reservation_menu_customized = True
             self.save(update_fields=["reservation_menu_customized"])
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["makeup_source", "replaces_on"],
+                name="unique_lesson_makeup_for_cancel",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.club.subdomain} - {self.get_weekday_display()} {self.start_time.strftime('%H:%M')}"

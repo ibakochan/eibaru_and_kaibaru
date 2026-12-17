@@ -2402,6 +2402,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "allowed_gender",
             "occurs_on",
             "makeup_source",
+            "replaces_on",
             "expected_member_ids",
             "canceled_dates",
             "inactivated_at",
@@ -2416,6 +2417,7 @@ class LessonSerializer(serializers.ModelSerializer):
             "expected_member_ids",
             "canceled_dates",
             "makeup_source",
+            "replaces_on",
         ]
 
     def get_expected_member_ids(self, obj):

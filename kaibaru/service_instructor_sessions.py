@@ -554,18 +554,37 @@ def lesson_date_status(lesson, day: date):
     }
 
 
+def _cancel_payload(row, makeups):
+    makeup = makeups.get(row.date)
+    payload = {
+        "date": row.date.isoformat(),
+        "note": row.note or "",
+        "rescheduled": makeup is not None,
+    }
+    if makeup is not None and makeup.occurs_on:
+        payload["makeup_date"] = makeup.occurs_on.isoformat()
+        payload["makeup_start"] = makeup.start_time.strftime("%H:%M")
+        payload["makeup_end"] = makeup.end_time.strftime("%H:%M")
+    return payload
+
+
 def list_lesson_date_overrides(lesson, *, from_day=None):
     """Upcoming (or from_day onward) substitutions and cancels for one lesson."""
     start = from_day or timezone.localdate()
+    makeups = {
+        row.replaces_on: row
+        for row in Lesson.objects.filter(
+            makeup_source=lesson,
+            replaces_on__isnull=False,
+        )
+    }
+    cancel_rows = LessonDateCancel.objects.filter(lesson=lesson).order_by("date", "id")
     cancels = [
-        {
-            "date": row.date.isoformat(),
-            "note": row.note or "",
-        }
-        for row in LessonDateCancel.objects.filter(
-            lesson=lesson, date__gte=start
-        ).order_by("date", "id")
+        _cancel_payload(row, makeups)
+        for row in cancel_rows
+        if row.date >= start
     ]
+    all_cancels = [_cancel_payload(row, makeups) for row in cancel_rows]
     staff_rows = (
         LessonDateStaff.objects.filter(lesson=lesson, date__gte=start)
         .prefetch_related(
@@ -599,6 +618,9 @@ def list_lesson_date_overrides(lesson, *, from_day=None):
         "defaults": defaults,
         "substitutions": substitutions,
         "cancels": cancels,
+        "all_cancels": all_cancels,
+        "start_time": lesson.start_time.strftime("%H:%M"),
+        "end_time": lesson.end_time.strftime("%H:%M"),
     }
 
 

@@ -4099,11 +4099,40 @@ class LessonViewSet(viewsets.ModelViewSet):
                     makeup_day = date_cls.fromisoformat(makeup["date"])
                     start = _clock_time(makeup.get("start_time"))
                     end = _clock_time(makeup.get("end_time"))
-                    created = create_makeup_lesson(lesson, makeup_day, start, end)
+                    created = create_makeup_lesson(
+                        lesson,
+                        makeup_day,
+                        start,
+                        end,
+                        replaces_on=day_value,
+                    )
                 except (KeyError, TypeError, ValueError) as exc:
                     return Response({"detail": str(exc) or "振替を作れませんでした。"}, status=400)
                 payload["makeup_lesson_id"] = created.id
             return Response(payload)
+        if action_name == "reschedule":
+            from .service_lesson_attendance import _clock_time, reschedule_canceled_lesson
+
+            makeup = request.data.get("makeup") or {}
+            if isinstance(makeup, str) and makeup.strip():
+                import json
+                makeup = json.loads(makeup)
+            try:
+                makeup_day = date_cls.fromisoformat(makeup.get("date") or "")
+                created = reschedule_canceled_lesson(
+                    lesson,
+                    day_value,
+                    makeup_day,
+                    _clock_time(makeup.get("start_time")),
+                    _clock_time(makeup.get("end_time")),
+                )
+            except (KeyError, TypeError, ValueError) as exc:
+                return Response({"detail": str(exc) or "振替を作れませんでした。"}, status=400)
+            return Response({
+                "makeup_lesson_id": created.id,
+                "makeup_date": created.occurs_on.isoformat(),
+                "canceled_date": day_value.isoformat(),
+            })
         if action_name == "uncancel":
             uncancel_lesson_date(lesson, day_value)
             return Response(lesson_date_status(lesson, day_value))
@@ -4135,6 +4164,21 @@ class LessonViewSet(viewsets.ModelViewSet):
             except ValueError:
                 return Response({"detail": "日付が正しくありません。"}, status=400)
         return Response(list_lesson_date_overrides(lesson, from_day=from_day))
+
+    @action(detail=True, methods=["get"], url_path="day-meetings")
+    def day_meetings(self, request, pk=None):
+        from datetime import date as date_cls
+        from .service_lesson_attendance import meetings_on_day
+
+        lesson = self.get_object()
+        if not has_permission(request.user, lesson.club, "lessons"):
+            return Response({"detail": LESSON_PERMISSION_MESSAGE}, status=403)
+        raw = (request.query_params.get("date") or "").strip()
+        try:
+            day = date_cls.fromisoformat(raw)
+        except ValueError:
+            return Response({"detail": "日付が正しくありません。"}, status=400)
+        return Response({"date": day.isoformat(), "meetings": meetings_on_day(lesson.club, day)})
 
 
 class ParticipationViewSet(viewsets.ModelViewSet):
