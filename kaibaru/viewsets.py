@@ -1790,10 +1790,21 @@ class MemberViewSet(viewsets.ModelViewSet):
             })
         if club.owner_id != self.request.user.id:
             raise serializers.ValidationError({"detail": "許可なし"})
+        is_family = self.request.data.get("is_family") == "true"
+        terms = (club.join_terms or "").strip()
+        accepted_terms = ""
+        if is_family and terms:
+            from .serializers import _terms_accepted
+            if not _terms_accepted(self.request):
+                raise serializers.ValidationError({
+                    "terms_accepted": "入会条件を開いて同意してください。"
+                })
+            accepted_terms = terms
         serializer.save(
             club=club,
             user=self.request.user,
             owner=self.request.user,
+            accepted_join_terms=accepted_terms,
         )
 
     def _subscription_delete_block_detail(self, member):
