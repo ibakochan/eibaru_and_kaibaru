@@ -163,11 +163,25 @@ def preview_club_instructor_payslips(club, year, month, actor=None):
         for row in InstructorPay.objects.filter(club=club, active=True).select_related("instructor")
     }
     existing = {}
+    manual_invoices = []
     for invoice in TeacherInvoice.objects.filter(
         club=club, year=year, month=month
-    ).select_related("instructor").prefetch_related("lessons"):
-        if invoice.instructor_id and invoice.instructor_id not in existing:
+    ).select_related("instructor").prefetch_related("lessons").order_by("id"):
+        if not invoice.instructor_id:
+            continue
+        if _is_generated_invoice(invoice):
             existing[invoice.instructor_id] = invoice
+            continue
+        manual_invoices.append({
+            "id": invoice.id,
+            "instructor_id": invoice.instructor_id,
+            "name": invoice.instructor.full_name if invoice.instructor_id else invoice.instructor_name,
+            "amount": invoice.amount,
+            "note": invoice.note,
+            "paid_at": invoice.paid_at.isoformat() if invoice.paid_at else None,
+            "paid_on": _paid_on_value(invoice.paid_at),
+            "generated": False,
+        })
     counts = {}
     for session in sessions:
         fee = session["fee_yen"]
@@ -217,6 +231,7 @@ def preview_club_instructor_payslips(club, year, month, actor=None):
         "month": month,
         "rows": rows,
         "sessions": sessions,
+        "manual_invoices": manual_invoices,
     }
 
 
@@ -456,6 +471,7 @@ def _invoice_payload(invoice):
         "note": invoice.note,
         "paid_at": invoice.paid_at.isoformat() if invoice.paid_at else None,
         "paid_on": _paid_on_value(invoice.paid_at),
+        "generated": _is_generated_invoice(invoice),
         "lessons": [_line_payload(line) for line in invoice.lessons.all()],
     }
 
