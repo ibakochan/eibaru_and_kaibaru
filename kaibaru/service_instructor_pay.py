@@ -528,6 +528,23 @@ def teacher_pay_overview(club):
         former.setdefault(invoice.instructor_name or "削除された会員", []).append(
             _invoice_payload(invoice)
         )
+    # Payslips stay after someone is no longer an instructor or manager.
+    current_ids = [member.id for member in instructors]
+    leftover_invoices = (
+        TeacherInvoice.objects
+        .filter(club=club, instructor__isnull=False)
+        .exclude(instructor_id__in=current_ids)
+        .select_related("instructor")
+        .prefetch_related("lessons")
+        .order_by("-year", "-month", "id")
+    )
+    for invoice in leftover_invoices:
+        name = (
+            invoice.instructor.full_name
+            if invoice.instructor_id and invoice.instructor
+            else (invoice.instructor_name or "削除された会員")
+        )
+        former.setdefault(name, []).append(_invoice_payload(invoice))
     lessons = club.lessons.select_related("club").order_by("weekday", "start_time", "id")
     from .service_instructor_sessions import lesson_fee_yen
 
