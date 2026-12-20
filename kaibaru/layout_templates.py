@@ -438,8 +438,11 @@ def clean_sticky_nav(page_content, payload):
                 section_id = int(button.get("section_id"))
             except (TypeError, ValueError):
                 raise ValueError("移動先のセクションを選んでください。")
-            if str(section_id) not in sections:
+            target = sections.get(str(section_id))
+            if not isinstance(target, dict):
                 raise ValueError("移動先のセクションがありません。")
+            if target.get("type") == "header":
+                raise ValueError("移動先のセクションを選んでください。")
             item["section_id"] = section_id
         elif kind == "link":
             url = str(button.get("url") or "").strip()
@@ -536,6 +539,9 @@ def scrub_sticky_nav(page_content):
             except (TypeError, ValueError):
                 continue
             if section_id not in ids:
+                continue
+            target = sections.get(str(section_id)) if isinstance(sections, dict) else None
+            if isinstance(target, dict) and target.get("type") == "header":
                 continue
         buttons.append(button)
     shared_hide = sticky.get("hide_from_section_id")

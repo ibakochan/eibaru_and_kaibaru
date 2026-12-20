@@ -458,6 +458,21 @@ class LayoutTemplateFileTests(SimpleTestCase):
         })
         self.assertEqual(migrated["buttons"][0]["hide_from_section_id"], earlier["id"])
 
+    def test_sticky_nav_rejects_the_header_as_a_destination(self):
+        page = load_page_content("yoga")
+        header = next(
+            section for section in page["sections"].values() if section["type"] == "header"
+        )
+        with self.assertRaises(ValueError):
+            clean_sticky_nav(page, {
+                "buttons": [{
+                    "id": "header",
+                    "label": "Header",
+                    "kind": "section",
+                    "section_id": header["id"],
+                }],
+            })
+
     def test_sticky_nav_rejects_the_opening_section(self):
         page = load_page_content("yoga")
         ordered = sorted(page["sections"].values(), key=lambda section: section["order"])
