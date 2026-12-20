@@ -209,14 +209,23 @@ def preview_club_instructor_payslips(club, year, month, actor=None):
         monthly = int(pay.monthly_amount or 0) if pay and pay.monthly_amount else 0
         taught = counts.get(instructor_id) or {"lesson_count": 0, "lesson_amount": 0}
         invoice = existing.get(instructor_id)
+        lesson_count = taught["lesson_count"]
+        lesson_amount = taught["lesson_amount"]
+        if invoice is not None:
+            # Created slips already hold their lesson fees. Show those saved
+            # amounts, not the live recount, which skips lessons already billed.
+            lines = list(invoice.lessons.all())
+            lesson_count = sum(int(line.times_taught or 0) for line in lines)
+            lesson_amount = sum(int(line.fee_yen or 0) for line in lines)
+            monthly = max(int(invoice.amount) - lesson_amount, 0)
         member = members.get(instructor_id)
         rows.append({
             "instructor_id": instructor_id,
             "name": name,
             "monthly_amount": monthly,
-            "lesson_count": taught["lesson_count"],
-            "lesson_amount": taught["lesson_amount"],
-            "total_amount": monthly + taught["lesson_amount"],
+            "lesson_count": lesson_count,
+            "lesson_amount": lesson_amount,
+            "total_amount": monthly + lesson_amount,
             "created": invoice is not None,
             "invoice_id": invoice.id if invoice else None,
             "stored_amount": invoice.amount if invoice else None,
