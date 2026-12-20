@@ -398,6 +398,7 @@ def clean_sticky_nav(page_content, payload):
         if first_id is not None and hide_id == int(first_id):
             raise ValueError("先頭のセクションは、下のボタンを隠す位置にできません。")
 
+    fallback_style = payload.get("style") if isinstance(payload.get("style"), dict) else {}
     raw_buttons = payload.get("buttons") if "buttons" in payload else []
     if raw_buttons is None:
         raw_buttons = []
@@ -440,16 +441,22 @@ def clean_sticky_nav(page_content, payload):
             item["section_id"] = section_id
         elif kind == "link":
             url = str(button.get("url") or "").strip()
+            if url and not (url.startswith("http://") or url.startswith("https://")):
+                url = "https://" + url
             if not (url.startswith("http://") or url.startswith("https://")) or len(url) > 500:
-                raise ValueError("リンクは http:// か https:// で始めてください。")
+                raise ValueError("リンクを入力してください。")
             item["url"] = url
         else:
             raise ValueError("ボタンの種類が正しくありません。")
+        style_keys = ("shape", "button_color", "text_color", "tray_color")
+        if any(key in button for key in style_keys):
+            item.update(clean_sticky_style(button))
+        else:
+            item.update(clean_sticky_style(fallback_style))
         cleaned.append(item)
     return {
         "hide_from_section_id": hide_id,
         "buttons": cleaned,
-        "style": clean_sticky_style(payload.get("style")),
     }
 
 
@@ -467,10 +474,10 @@ _STICKY_SHAPES = {"pill", "rounded", "square"}
 
 
 def clean_sticky_style(raw):
-    """Keep a small shared look for the bottom buttons and their tray.
+    """Keep the look of one bottom button and the background behind it.
 
-    A missing or invalid value falls back to the plain dark buttons on a
-    white tray. The tray color may be empty when the owner hides it.
+    A missing or invalid value falls back to the plain dark button on a
+    white background. The background color may be empty when it is transparent.
     """
     if not isinstance(raw, dict):
         raw = {}

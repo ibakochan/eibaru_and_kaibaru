@@ -1897,12 +1897,6 @@
     }
   },
   "sticky_nav": {
-    "style": {
-      "shape": "square",
-      "button_color": "#161616",
-      "text_color": "#f7f5f0",
-      "tray_color": "#f7f5f0"
-    },
     "hide_from_section_id": 3,
     "buttons": [
       {
@@ -1911,7 +1905,11 @@
         "icon": "contact",
         "icon_color": "#2563eb",
         "kind": "section",
-        "section_id": 15
+        "section_id": 15,
+        "shape": "square",
+        "button_color": "#161616",
+        "text_color": "#f7f5f0",
+        "tray_color": "#f7f5f0"
       },
       {
         "id": "190b7a68-d2ae-5b31-a572-da68f278fc5a",
@@ -1919,7 +1917,11 @@
         "icon": "access",
         "icon_color": "#dc2626",
         "kind": "section",
-        "section_id": 13
+        "section_id": 13,
+        "shape": "square",
+        "button_color": "#161616",
+        "text_color": "#f7f5f0",
+        "tray_color": "#f7f5f0"
       },
       {
         "id": "63282c07-997f-59ae-bf9a-716e219382ca",
@@ -1927,7 +1929,11 @@
         "icon": "schedule",
         "icon_color": "#7c3aed",
         "kind": "section",
-        "section_id": 6
+        "section_id": 6,
+        "shape": "square",
+        "button_color": "#161616",
+        "text_color": "#f7f5f0",
+        "tray_color": "#f7f5f0"
       }
     ]
   }

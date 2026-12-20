@@ -1682,12 +1682,6 @@
     }
   },
   "sticky_nav": {
-    "style": {
-      "shape": "pill",
-      "button_color": "#121417",
-      "text_color": "#d6ff4a",
-      "tray_color": "#f4f5f1"
-    },
     "hide_from_section_id": 3,
     "buttons": [
       {
@@ -1696,7 +1690,11 @@
         "icon": "contact",
         "icon_color": "#2563eb",
         "kind": "section",
-        "section_id": 14
+        "section_id": 14,
+        "shape": "pill",
+        "button_color": "#121417",
+        "text_color": "#d6ff4a",
+        "tray_color": "#f4f5f1"
       },
       {
         "id": "11e5d693-31bf-5143-adf1-268af408dd8e",
@@ -1704,7 +1702,11 @@
         "icon": "access",
         "icon_color": "#dc2626",
         "kind": "section",
-        "section_id": 12
+        "section_id": 12,
+        "shape": "pill",
+        "button_color": "#121417",
+        "text_color": "#d6ff4a",
+        "tray_color": "#f4f5f1"
       },
       {
         "id": "074006ee-7a66-5187-aa72-ea25a63eaadf",
@@ -1712,7 +1714,11 @@
         "icon": "schedule",
         "icon_color": "#7c3aed",
         "kind": "section",
-        "section_id": 6
+        "section_id": 6,
+        "shape": "pill",
+        "button_color": "#121417",
+        "text_color": "#d6ff4a",
+        "tray_color": "#f4f5f1"
       }
     ]
   }

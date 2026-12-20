@@ -2122,12 +2122,6 @@
     }
   },
   "sticky_nav": {
-    "style": {
-      "shape": "rounded",
-      "button_color": "#5f7d6e",
-      "text_color": "#ffffff",
-      "tray_color": "#eef5f2"
-    },
     "hide_from_section_id": 4,
     "buttons": [
       {
@@ -2136,7 +2130,11 @@
         "icon": "contact",
         "icon_color": "#2563eb",
         "kind": "section",
-        "section_id": 13
+        "section_id": 13,
+        "shape": "rounded",
+        "button_color": "#5f7d6e",
+        "text_color": "#ffffff",
+        "tray_color": "#eef5f2"
       },
       {
         "id": "massage-access",
@@ -2144,7 +2142,11 @@
         "icon": "access",
         "icon_color": "#dc2626",
         "kind": "section",
-        "section_id": 12
+        "section_id": 12,
+        "shape": "rounded",
+        "button_color": "#5f7d6e",
+        "text_color": "#ffffff",
+        "tray_color": "#eef5f2"
       },
       {
         "id": "massage-reserve",
@@ -2152,7 +2154,11 @@
         "icon": "schedule",
         "icon_color": "#7c3aed",
         "kind": "section",
-        "section_id": 11
+        "section_id": 11,
+        "shape": "rounded",
+        "button_color": "#5f7d6e",
+        "text_color": "#ffffff",
+        "tray_color": "#eef5f2"
       }
     ]
   }

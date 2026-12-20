@@ -2122,12 +2122,6 @@
     }
   },
   "sticky_nav": {
-    "style": {
-      "shape": "rounded",
-      "button_color": "#c45c74",
-      "text_color": "#ffffff",
-      "tray_color": "#fff5f7"
-    },
     "hide_from_section_id": 4,
     "buttons": [
       {
@@ -2136,7 +2130,11 @@
         "icon": "contact",
         "icon_color": "#2563eb",
         "kind": "section",
-        "section_id": 13
+        "section_id": 13,
+        "shape": "rounded",
+        "button_color": "#c45c74",
+        "text_color": "#ffffff",
+        "tray_color": "#fff5f7"
       },
       {
         "id": "nail-access",
@@ -2144,7 +2142,11 @@
         "icon": "access",
         "icon_color": "#dc2626",
         "kind": "section",
-        "section_id": 12
+        "section_id": 12,
+        "shape": "rounded",
+        "button_color": "#c45c74",
+        "text_color": "#ffffff",
+        "tray_color": "#fff5f7"
       },
       {
         "id": "nail-reserve",
@@ -2152,7 +2154,11 @@
         "icon": "schedule",
         "icon_color": "#7c3aed",
         "kind": "section",
-        "section_id": 11
+        "section_id": 11,
+        "shape": "rounded",
+        "button_color": "#c45c74",
+        "text_color": "#ffffff",
+        "tray_color": "#fff5f7"
       }
     ]
   }
