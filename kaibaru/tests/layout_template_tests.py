@@ -171,8 +171,10 @@ class LayoutTemplateFileTests(SimpleTestCase):
             if section["type"] not in ("header", "slideshow", "video")
         ]
         sticky = page["sticky_nav"]
-        self.assertEqual(sticky["hide_from_section_id"], after_hero[0]["id"])
-        self.assertNotEqual(sticky["hide_from_section_id"], ordered[1]["id"])
+        self.assertNotIn("hide_from_section_id", sticky)
+        for button in sticky["buttons"]:
+            self.assertEqual(button["hide_from_section_id"], after_hero[0]["id"])
+            self.assertNotEqual(button["hide_from_section_id"], ordered[1]["id"])
         labels = [button["label"] for button in sticky["buttons"]]
         self.assertEqual(labels[0], "問い合わせフォーム")
         self.assertEqual(labels[1], "アクセス")
@@ -325,8 +327,9 @@ class LayoutTemplateFileTests(SimpleTestCase):
                     ordered = sorted(page["sections"].values(), key=lambda s: s["order"])
                     flow = [s for s in ordered if s["type"] != "header"]
                     sticky = page["sticky_nav"]
-                    self.assertIsNotNone(sticky["hide_from_section_id"])
-                    self.assertNotEqual(sticky["hide_from_section_id"], flow[0]["id"])
+                    for button in sticky["buttons"]:
+                        self.assertIsNotNone(button["hide_from_section_id"])
+                        self.assertNotEqual(button["hide_from_section_id"], flow[0]["id"])
                     clean_sticky_nav(page, sticky)
 
     def test_hero_does_not_change_the_loaded_template(self):
@@ -356,7 +359,6 @@ class LayoutTemplateFileTests(SimpleTestCase):
         buttons[0]["text_color"] = "nope"
         buttons[0]["tray_color"] = "transparent"
         cleaned = clean_sticky_nav(page, {
-            "hide_from_section_id": page["sticky_nav"]["hide_from_section_id"],
             "buttons": buttons,
         })
         self.assertEqual(cleaned["buttons"][0]["shape"], "square")
@@ -372,7 +374,6 @@ class LayoutTemplateFileTests(SimpleTestCase):
                 old.pop(key, None)
             old_buttons.append(old)
         migrated = clean_sticky_nav(page, {
-            "hide_from_section_id": page["sticky_nav"]["hide_from_section_id"],
             "buttons": old_buttons,
             "style": {
                 "shape": "rounded",
@@ -395,14 +396,12 @@ class LayoutTemplateFileTests(SimpleTestCase):
         broken["icon"] = "not-an-icon"
         with self.assertRaises(ValueError):
             clean_sticky_nav(page, {
-                "hide_from_section_id": page["sticky_nav"]["hide_from_section_id"],
                 "buttons": [broken],
             })
 
     def test_sticky_nav_adds_https_to_a_bare_link(self):
         page = load_page_content("yoga")
         cleaned = clean_sticky_nav(page, {
-            "hide_from_section_id": None,
             "buttons": [{
                 "id": "yt",
                 "label": "YouTube",
@@ -412,7 +411,6 @@ class LayoutTemplateFileTests(SimpleTestCase):
         })
         self.assertEqual(cleaned["buttons"][0]["url"], "https://youtube.com")
         kept = clean_sticky_nav(page, {
-            "hide_from_section_id": None,
             "buttons": [{
                 "id": "yt",
                 "label": "YouTube",
@@ -422,14 +420,58 @@ class LayoutTemplateFileTests(SimpleTestCase):
         })
         self.assertEqual(kept["buttons"][0]["url"], "https://youtube.com/watch?v=abc")
 
+    def test_sticky_nav_keeps_a_hide_point_on_each_button(self):
+        page = load_page_content("yoga")
+        ordered = sorted(page["sections"].values(), key=lambda section: section["order"])
+        flow = [section for section in ordered if section["type"] != "header"]
+        earlier = flow[1]
+        later = flow[2]
+        target = flow[3]
+        cleaned = clean_sticky_nav(page, {
+            "buttons": [
+                {
+                    "id": "early",
+                    "label": "Early",
+                    "kind": "section",
+                    "section_id": target["id"],
+                    "hide_from_section_id": earlier["id"],
+                },
+                {
+                    "id": "late",
+                    "label": "Late",
+                    "kind": "section",
+                    "section_id": target["id"],
+                    "hide_from_section_id": later["id"],
+                },
+            ],
+        })
+        self.assertEqual(cleaned["buttons"][0]["hide_from_section_id"], earlier["id"])
+        self.assertEqual(cleaned["buttons"][1]["hide_from_section_id"], later["id"])
+        migrated = clean_sticky_nav(page, {
+            "hide_from_section_id": earlier["id"],
+            "buttons": [{
+                "id": "old",
+                "label": "Old",
+                "kind": "section",
+                "section_id": target["id"],
+            }],
+        })
+        self.assertEqual(migrated["buttons"][0]["hide_from_section_id"], earlier["id"])
+
     def test_sticky_nav_rejects_the_opening_section(self):
         page = load_page_content("yoga")
         ordered = sorted(page["sections"].values(), key=lambda section: section["order"])
         opening = next(section for section in ordered if section["type"] != "header")
+        later = next(section for section in ordered if section["type"] != "header" and section["id"] != opening["id"])
         with self.assertRaises(ValueError):
             clean_sticky_nav(page, {
-                "hide_from_section_id": opening["id"],
-                "buttons": [],
+                "buttons": [{
+                    "id": "hide",
+                    "label": "Hide",
+                    "kind": "section",
+                    "section_id": later["id"],
+                    "hide_from_section_id": opening["id"],
+                }],
             })
 
 

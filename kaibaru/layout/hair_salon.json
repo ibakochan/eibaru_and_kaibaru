@@ -2338,7 +2338,6 @@
     }
   },
   "sticky_nav": {
-    "hide_from_section_id": 4,
     "buttons": [
       {
         "id": "hair-inquiry",
@@ -2350,7 +2349,8 @@
         "shape": "pill",
         "button_color": "#8d6e63",
         "text_color": "#ffffff",
-        "tray_color": "#fffaf7"
+        "tray_color": "#fffaf7",
+        "hide_from_section_id": 4
       },
       {
         "id": "hair-access",
@@ -2362,7 +2362,8 @@
         "shape": "pill",
         "button_color": "#8d6e63",
         "text_color": "#ffffff",
-        "tray_color": "#fffaf7"
+        "tray_color": "#fffaf7",
+        "hide_from_section_id": 4
       },
       {
         "id": "hair-reserve",
@@ -2374,7 +2375,8 @@
         "shape": "pill",
         "button_color": "#8d6e63",
         "text_color": "#ffffff",
-        "tray_color": "#fffaf7"
+        "tray_color": "#fffaf7",
+        "hide_from_section_id": 4
       }
     ]
   }

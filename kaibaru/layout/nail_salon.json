@@ -2122,7 +2122,6 @@
     }
   },
   "sticky_nav": {
-    "hide_from_section_id": 4,
     "buttons": [
       {
         "id": "nail-inquiry",
@@ -2134,7 +2133,8 @@
         "shape": "rounded",
         "button_color": "#c45c74",
         "text_color": "#ffffff",
-        "tray_color": "#fff5f7"
+        "tray_color": "#fff5f7",
+        "hide_from_section_id": 4
       },
       {
         "id": "nail-access",
@@ -2146,7 +2146,8 @@
         "shape": "rounded",
         "button_color": "#c45c74",
         "text_color": "#ffffff",
-        "tray_color": "#fff5f7"
+        "tray_color": "#fff5f7",
+        "hide_from_section_id": 4
       },
       {
         "id": "nail-reserve",
@@ -2158,7 +2159,8 @@
         "shape": "rounded",
         "button_color": "#c45c74",
         "text_color": "#ffffff",
-        "tray_color": "#fff5f7"
+        "tray_color": "#fff5f7",
+        "hide_from_section_id": 4
       }
     ]
   }

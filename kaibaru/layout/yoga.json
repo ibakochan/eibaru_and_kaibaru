@@ -1876,7 +1876,6 @@
     }
   },
   "sticky_nav": {
-    "hide_from_section_id": 3,
     "buttons": [
       {
         "id": "bc9d4c53-26fd-5da5-ad4c-7420f0d45ab1",
@@ -1888,7 +1887,8 @@
         "shape": "pill",
         "button_color": "#6f7d70",
         "text_color": "#fffdf9",
-        "tray_color": "#fbf7f2"
+        "tray_color": "#fbf7f2",
+        "hide_from_section_id": 3
       },
       {
         "id": "d985b412-bc55-5317-81d4-e413e7d97c40",
@@ -1900,7 +1900,8 @@
         "shape": "pill",
         "button_color": "#6f7d70",
         "text_color": "#fffdf9",
-        "tray_color": "#fbf7f2"
+        "tray_color": "#fbf7f2",
+        "hide_from_section_id": 3
       },
       {
         "id": "fa4a38e7-e41f-55db-ba67-d7354a98a49a",
@@ -1912,7 +1913,8 @@
         "shape": "pill",
         "button_color": "#6f7d70",
         "text_color": "#fffdf9",
-        "tray_color": "#fbf7f2"
+        "tray_color": "#fbf7f2",
+        "hide_from_section_id": 3
       }
     ]
   }

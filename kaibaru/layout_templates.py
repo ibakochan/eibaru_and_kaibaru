@@ -370,8 +370,9 @@ def page_content_for_club(layout, hero=HERO_SLIDESHOW, language="ja"):
 def clean_sticky_nav(page_content, payload):
     """Validate the bottom buttons stored on a page.
 
-    The first section after the header cannot be the hide point. Hiding
-    starts there, so picking it would hide the buttons on the opening screen.
+    Each button can hide from its own section. The first section after the
+    header cannot be that point, because hiding starts there and would hide
+    the button on the opening screen.
     """
     if not isinstance(payload, dict):
         raise ValueError("下のボタンの内容が正しくありません。")
@@ -385,11 +386,11 @@ def clean_sticky_nav(page_content, payload):
     flow = [section for section in ordered if section.get("type") != "header"]
     first_id = flow[0].get("id") if flow else None
 
-    hide_raw = payload.get("hide_from_section_id")
-    hide_id = None
-    if hide_raw not in (None, ""):
+    def clean_hide(raw):
+        if raw in (None, ""):
+            return None
         try:
-            hide_id = int(hide_raw)
+            hide_id = int(raw)
         except (TypeError, ValueError):
             raise ValueError("隠すセクションが正しくありません。")
         target = sections.get(str(hide_id))
@@ -397,6 +398,7 @@ def clean_sticky_nav(page_content, payload):
             raise ValueError("そのセクションからは隠せません。")
         if first_id is not None and hide_id == int(first_id):
             raise ValueError("先頭のセクションは、下のボタンを隠す位置にできません。")
+        return hide_id
 
     fallback_style = payload.get("style") if isinstance(payload.get("style"), dict) else {}
     raw_buttons = payload.get("buttons") if "buttons" in payload else []
@@ -453,9 +455,13 @@ def clean_sticky_nav(page_content, payload):
             item.update(clean_sticky_style(button))
         else:
             item.update(clean_sticky_style(fallback_style))
+        if "hide_from_section_id" in button:
+            hide_raw = button.get("hide_from_section_id")
+        else:
+            hide_raw = payload.get("hide_from_section_id")
+        item["hide_from_section_id"] = clean_hide(hide_raw)
         cleaned.append(item)
     return {
-        "hide_from_section_id": hide_id,
         "buttons": cleaned,
     }
 
@@ -532,14 +538,7 @@ def scrub_sticky_nav(page_content):
             if section_id not in ids:
                 continue
         buttons.append(button)
-    hide = sticky.get("hide_from_section_id")
-    if hide is not None:
-        try:
-            hide = int(hide)
-        except (TypeError, ValueError):
-            hide = None
-        if hide not in ids:
-            hide = None
+    shared_hide = sticky.get("hide_from_section_id")
     ordered = sorted(
         (
             section
@@ -549,7 +548,15 @@ def scrub_sticky_nav(page_content):
         key=lambda section: (section.get("order") or 0, section.get("id") or 0),
     )
     flow = [section for section in ordered if section.get("type") != "header"]
-    if hide is not None and flow and hide == int(flow[0]["id"]):
-        hide = None
+    first_id = int(flow[0]["id"]) if flow and flow[0].get("id") is not None else None
+    for button in buttons:
+        raw = button.get("hide_from_section_id", shared_hide)
+        try:
+            hide = int(raw) if raw not in (None, "") else None
+        except (TypeError, ValueError):
+            hide = None
+        if hide not in ids or (first_id is not None and hide == first_id):
+            hide = None
+        button["hide_from_section_id"] = hide
     sticky["buttons"] = buttons
-    sticky["hide_from_section_id"] = hide
+    sticky.pop("hide_from_section_id", None)

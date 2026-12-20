@@ -1870,7 +1870,6 @@
     }
   },
   "sticky_nav": {
-    "hide_from_section_id": 3,
     "buttons": [
       {
         "id": "5239f244-1294-5378-b2c3-ea8826441028",
@@ -1882,7 +1881,8 @@
         "shape": "rounded",
         "button_color": "#1e3a8a",
         "text_color": "#ffffff",
-        "tray_color": "#f4f6fb"
+        "tray_color": "#f4f6fb",
+        "hide_from_section_id": 3
       },
       {
         "id": "4ca47d49-ff87-50dc-a1bd-738f5176e8ce",
@@ -1894,7 +1894,8 @@
         "shape": "rounded",
         "button_color": "#1e3a8a",
         "text_color": "#ffffff",
-        "tray_color": "#f4f6fb"
+        "tray_color": "#f4f6fb",
+        "hide_from_section_id": 3
       },
       {
         "id": "a7134aa1-564d-5476-950f-a38a0eacf59b",
@@ -1906,7 +1907,8 @@
         "shape": "rounded",
         "button_color": "#1e3a8a",
         "text_color": "#ffffff",
-        "tray_color": "#f4f6fb"
+        "tray_color": "#f4f6fb",
+        "hide_from_section_id": 3
       }
     ]
   }
