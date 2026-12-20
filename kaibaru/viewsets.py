@@ -5246,7 +5246,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         if request.method == "GET":
             return Response({"months": _expense_months(club)})
 
-        fields, error = _parse_expense_fields(request, image_required=True)
+        fields, error = _parse_expense_fields(request, image_required=False)
         if error:
             return error
         receipt = ExpenseReceipt(club=club)
