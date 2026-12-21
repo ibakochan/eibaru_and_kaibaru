@@ -111,6 +111,8 @@ def _load(lesson):
 
 
 def _matches(price, audience):
+    if audience == "trial":
+        return price.audience == "trial"
     return price.audience in (audience, "any")
 
 
