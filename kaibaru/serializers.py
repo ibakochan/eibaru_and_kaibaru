@@ -2871,7 +2871,15 @@ class EventPriceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EventPrice
-        fields = ["id", "name", "amount", "position", "included_names"]
+        fields = [
+            "id",
+            "name",
+            "amount",
+            "for_members",
+            "for_visitors",
+            "position",
+            "included_names",
+        ]
 
     def get_included_names(self, price):
         divisions = sorted(price.divisions.all(), key=lambda item: (item.position, item.id))

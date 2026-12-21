@@ -84,7 +84,7 @@ class EventStartError(Exception):
         self.retryable = retryable
 
 
-def selected_event_price(event, price_id):
+def selected_event_price(event, price_id, kind=None):
     try:
         price_pk = int(price_id)
     except (TypeError, ValueError):
@@ -93,6 +93,10 @@ def selected_event_price(event, price_id):
     price = event.prices.filter(id=price_pk).first()
     if price is None:
         raise ValueError("選択した料金は見つかりません。")
+    if kind == "member" and not price.for_members:
+        raise ValueError("この料金は会員向けではありません。")
+    if kind == "visitor" and not price.for_visitors:
+        raise ValueError("この料金は一般向けではありません。")
     return price
 
 
@@ -368,7 +372,7 @@ class EventReservationService:
         _require_upcoming(event)
         _require_registration_open(event)
 
-        price = selected_event_price(event, price_id)
+        price = selected_event_price(event, price_id, "member")
         amount = normalize_paid_amount(price.amount)
         price_name = price.name
         _event_payment_method(club, event, payment_method, amount)
@@ -401,7 +405,7 @@ class EventReservationService:
                 raise ValueError("このイベントは会員予約を受け付けていません。")
 
             _require_terms_accepted(locked_event, terms_accepted)
-            price = selected_event_price(locked_event, price_id)
+            price = selected_event_price(locked_event, price_id, "member")
             amount = normalize_paid_amount(price.amount)
             price_name = price.name
             method = _event_payment_method(
@@ -713,7 +717,7 @@ class EventReservationService:
             if not email:
                 raise ValueError("メールアドレスを入力してください。")
 
-        price = selected_event_price(event, price_id)
+        price = selected_event_price(event, price_id, "visitor")
         amount = normalize_paid_amount(price.amount)
         price_name = price.name
         method = _event_payment_method(club, event, payment_method, amount)
@@ -899,7 +903,7 @@ def _save_visitor_reservation(
         raise ValueError("このイベントは一般予約を受け付けていません。")
 
     _require_terms_accepted(locked_event, terms_accepted)
-    price = selected_event_price(locked_event, price_id)
+    price = selected_event_price(locked_event, price_id, "visitor")
     amount = normalize_paid_amount(price.amount)
     price_name = price.name
     method = _event_payment_method(
@@ -2154,7 +2158,7 @@ def save_section_event(*, club, section_id, title, payload):
     if len(picture) > 1000:
         raise ValueError("画像のURLが長すぎます。")
 
-    prices = _event_prices(payload)
+    prices = _event_prices(payload, audience)
     kind = payload.get("kind") or "standard"
     if kind not in {
         "standard",
@@ -2301,6 +2305,8 @@ def save_section_event(*, club, section_id, title, payload):
             event=event,
             name=item["name"],
             amount=item["amount"],
+            for_members=item["for_members"],
+            for_visitors=item["for_visitors"],
             position=item["position"],
         )
         for index, (name, division_ids, bracket_ids) in enumerate(saved_links):
@@ -2315,7 +2321,20 @@ def save_section_event(*, club, section_id, title, payload):
     return event
 
 
-def _event_prices(payload):
+def _price_flag(value, default=True):
+    if value is None or value == "":
+        return default
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
+def _event_prices(payload, audience):
     raw = payload.get("prices")
     if not isinstance(raw, list):
         raise ValueError("料金を1つ以上追加してください。")
@@ -2334,9 +2353,20 @@ def _event_prices(payload):
         if len(name) > 80:
             raise ValueError("料金の名前は80文字以内にしてください。")
         amount = _optional_money(amount_raw, "料金")
+        if audience == Event.Audience.MEMBERS:
+            for_members, for_visitors = True, False
+        elif audience == Event.Audience.VISITORS:
+            for_members, for_visitors = False, True
+        else:
+            for_members = _price_flag(item.get("for_members"), True)
+            for_visitors = _price_flag(item.get("for_visitors"), True)
+            if not for_members and not for_visitors:
+                raise ValueError("料金ごとに会員か一般を選んでください。")
         cleaned.append({
             "name": name,
             "amount": 0 if amount is None else amount,
+            "for_members": for_members,
+            "for_visitors": for_visitors,
             "position": len(cleaned),
         })
 
@@ -2344,6 +2374,14 @@ def _event_prices(payload):
         raise ValueError("料金を1つ以上追加してください。")
     if len(cleaned) > 20:
         raise ValueError("料金は20件までです。")
+    if audience in (Event.Audience.MEMBERS, Event.Audience.BOTH) and not any(
+        item["for_members"] for item in cleaned
+    ):
+        raise ValueError("会員が選べる料金を1つ以上追加してください。")
+    if audience in (Event.Audience.VISITORS, Event.Audience.BOTH) and not any(
+        item["for_visitors"] for item in cleaned
+    ):
+        raise ValueError("一般が選べる料金を1つ以上追加してください。")
     return cleaned
 
 

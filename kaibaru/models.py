@@ -2602,6 +2602,14 @@ class EventPrice(models.Model):
         default=0,
         help_text="Price in yen. 0 means free.",
     )
+    for_members = models.BooleanField(
+        default=True,
+        help_text="Members can book this price.",
+    )
+    for_visitors = models.BooleanField(
+        default=True,
+        help_text="Drop-in visitors can book this price.",
+    )
     position = models.PositiveIntegerField(default=0)
     divisions = models.ManyToManyField(
         "Division",
