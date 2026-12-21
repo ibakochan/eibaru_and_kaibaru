@@ -2554,6 +2554,29 @@ class Event(models.Model):
         choices=RESERVATION_PAYMENT_OPTION_CHOICES,
         default="stripe",
     )
+    # Empty means this event still follows the club booking settings.
+    visitor_booking_confirm = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        choices=[
+            ("", "Club setting"),
+            ("email_link", "Email link"),
+            ("instant", "Instant"),
+        ],
+        help_text="How a public booking for this event is finished. Empty follows the club.",
+    )
+    visitor_booking_auth = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        choices=[
+            ("", "Club setting"),
+            ("guest", "Guest OK"),
+            ("login_required", "Login required"),
+        ],
+        help_text="Whether a public booking for this event needs a login. Empty follows the club.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

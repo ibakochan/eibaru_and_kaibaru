@@ -38,8 +38,29 @@ def is_instant_confirm(club):
     return visitor_booking_confirm(club) == CONFIRM_INSTANT
 
 
+def event_booking_confirm(event):
+    value = getattr(event, "visitor_booking_confirm", "") or ""
+    if value in (CONFIRM_EMAIL_LINK, CONFIRM_INSTANT):
+        return value
+    return visitor_booking_confirm(event.club)
+
+
+def event_booking_auth(event):
+    value = getattr(event, "visitor_booking_auth", "") or ""
+    if value in (AUTH_GUEST, AUTH_LOGIN_REQUIRED):
+        return value
+    return visitor_booking_auth(event.club)
+
+
 def assert_visitor_booking_auth(club, user):
     if visitor_booking_auth(club) != AUTH_LOGIN_REQUIRED:
+        return
+    if user is None or not getattr(user, "is_authenticated", False):
+        raise ValueError(LOGIN_REQUIRED_MESSAGE)
+
+
+def assert_event_booking_auth(event, user):
+    if event_booking_auth(event) != AUTH_LOGIN_REQUIRED:
         return
     if user is None or not getattr(user, "is_authenticated", False):
         raise ValueError(LOGIN_REQUIRED_MESSAGE)

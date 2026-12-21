@@ -239,6 +239,8 @@ MESSAGE_EN = {
     "項目名は40文字以内にしてください。": "Keep the item name to 40 characters.",
     "項目名を入力してください。": "Enter an item name.",
     "領収書の画像を選択してください。": "Choose a photo of the receipt.",
+    "予約の進め方の設定が正しくありません。": "That booking setting isn't valid.",
+    "ログインの設定が正しくありません。": "That sign-in setting isn't valid.",
     "利用規約への同意が必要です。": "You need to agree to the terms of use.",
     "サブドメインは英数字とハイフンのみ使用可能です。": "Use only letters, numbers, and hyphens.",
     "サブドメインはハイフンで始めたり終えたりできません。": "Don't start or end the web address with a hyphen.",

@@ -3000,6 +3000,8 @@ class EventSerializer(serializers.ModelSerializer):
             "prices",
             "reservation_limit",
             "audience",
+            "visitor_booking_confirm",
+            "visitor_booking_auth",
             "reservation_payment_options",
             "test",
             "competition",
@@ -3024,6 +3026,14 @@ class EventSerializer(serializers.ModelSerializer):
             "cancel_reason",
             "cancel_visible_until",
         ]
+
+    def to_representation(self, event):
+        from .visitor_booking import event_booking_auth, event_booking_confirm
+
+        data = super().to_representation(event)
+        data["visitor_booking_confirm"] = event_booking_confirm(event)
+        data["visitor_booking_auth"] = event_booking_auth(event)
+        return data
 
     def _held_count(self, event):
         from .service_event_read import held_count

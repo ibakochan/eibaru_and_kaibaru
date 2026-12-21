@@ -670,9 +670,9 @@ class EventReservationService:
         payment_method="",
     ):
         from .visitor_booking import (
-            assert_visitor_booking_auth,
+            assert_event_booking_auth,
             create_result_from_begin,
-            is_instant_confirm,
+            event_booking_confirm,
         )
 
         club = event.club
@@ -685,7 +685,7 @@ class EventReservationService:
                 "オーナーご自身が、ご自身のクラブに申し込む必要はありません。"
             )
 
-        assert_visitor_booking_auth(club, user)
+        assert_event_booking_auth(event, user)
 
         if not audience_allows(event, "visitor"):
             raise ValueError("このイベントは一般予約を受け付けていません。")
@@ -718,7 +718,7 @@ class EventReservationService:
         price_name = price.name
         method = _event_payment_method(club, event, payment_method, amount)
         reservation_key = visitor_reservation_key(event, email)
-        instant = is_instant_confirm(club)
+        instant = event_booking_confirm(event) == "instant"
         resume_checkout = False
         replace_checkout = False
 
@@ -2121,6 +2121,27 @@ def save_section_event(*, club, section_id, title, payload):
     if audience not in Event.Audience.values:
         raise ValueError("予約できる人の設定が正しくありません。")
 
+    from .visitor_booking import (
+        AUTH_GUEST,
+        AUTH_LOGIN_REQUIRED,
+        CONFIRM_EMAIL_LINK,
+        CONFIRM_INSTANT,
+        visitor_booking_auth,
+        visitor_booking_confirm,
+    )
+
+    booking_confirm = str(payload.get("visitor_booking_confirm") or "").strip()
+    if not booking_confirm:
+        booking_confirm = visitor_booking_confirm(club)
+    if booking_confirm not in (CONFIRM_EMAIL_LINK, CONFIRM_INSTANT):
+        raise ValueError("予約の進め方の設定が正しくありません。")
+
+    booking_auth = str(payload.get("visitor_booking_auth") or "").strip()
+    if not booking_auth:
+        booking_auth = visitor_booking_auth(club)
+    if booking_auth not in (AUTH_GUEST, AUTH_LOGIN_REQUIRED):
+        raise ValueError("ログインの設定が正しくありません。")
+
     description = str(payload.get("description") or "").strip()
     if len(description) > 4000:
         raise ValueError("説明は4000文字以内にしてください。")
@@ -2206,6 +2227,8 @@ def save_section_event(*, club, section_id, title, payload):
         "starts_at": starts_at,
         "reservation_limit": _optional_cap(payload.get("reservation_limit")),
         "audience": audience,
+        "visitor_booking_confirm": booking_confirm,
+        "visitor_booking_auth": booking_auth,
         "reservation_payment_options": (
             OPTION_CASH
             if not card_payments_ready(club)
