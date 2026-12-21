@@ -2691,6 +2691,19 @@ def finish_section_event(*, club, event_id, visibility):
             raise ValueError("このイベントはすでに終了しています。")
         if event.canceled_at:
             raise ValueError("中止したイベントは終了できません。")
+        if event.starts_at > timezone.now():
+            raise ValueError("開催日時を過ぎてから終了できます。")
+        unsettled = EventReservation.objects.filter(
+            event=event,
+            is_deleted=False,
+            canceled=False,
+            refunded_at__isnull=True,
+        ).exclude(status=EventReservation.Status.PAID)
+        if unsettled.exists():
+            raise ValueError(
+                "支払い済み、キャンセル済み、または返金済みでない予約が残っています。"
+                "それらを処理してから終了してください。"
+            )
         previous_section_id = event.section_id
         event.section_id = _ensure_archive_section(locked, _event_bucket(event))
         event.live_section_id = None

@@ -16,6 +16,8 @@ MESSAGE_EN = {
     "このQRコードは使えません。": "This QR code can't be used.",
     "このイベントを中止する権限がありません。": "You can't cancel this event.",
     "このイベントを終了する権限がありません。": "You can't close this event.",
+    "開催日時を過ぎてから終了できます。": "You can close this event after it starts.",
+    "支払い済み、キャンセル済み、または返金済みでない予約が残っています。それらを処理してから終了してください。": "Some bookings are still open and not paid, canceled, or refunded. Settle those before you close the event.",
     "このクラブはまだクレジットカード決済（Stripe）に接続されていません。": "This club isn't connected to card payments yet.",
     "このクラブは利用できません。": "This club isn't available.",
     "このドメインは利用できません。": "This domain can't be used.",
