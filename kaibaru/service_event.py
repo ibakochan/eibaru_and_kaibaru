@@ -2237,7 +2237,10 @@ def save_section_event(*, club, section_id, title, payload):
                 default=(
                     existing_event.reservation_payment_options
                     if existing_event is not None
-                    else DEFAULT_PAYMENT_OPTION
+                    else (
+                        club.lesson_reservation_payment_options
+                        or DEFAULT_PAYMENT_OPTION
+                    )
                 ),
             )
         ),
