@@ -2494,6 +2494,11 @@ class Event(models.Model):
     )
     picture = models.CharField(max_length=1000, blank=True, default="")
     starts_at = models.DateTimeField()
+    reservations_open_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Optional. A regular event stops taking bookings at this time. Empty means bookings stay open until the event starts.",
+    )
 
     reservation_limit = models.PositiveIntegerField(
         null=True,

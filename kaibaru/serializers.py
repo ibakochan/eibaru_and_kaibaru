@@ -3005,6 +3005,7 @@ class EventSerializer(serializers.ModelSerializer):
             "terms",
             "picture",
             "starts_at",
+            "reservations_open_until",
             "prices",
             "reservation_limit",
             "audience",

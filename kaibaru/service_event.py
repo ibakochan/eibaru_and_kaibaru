@@ -253,6 +253,11 @@ def _registration_closed_message(event, now=None):
         )
         frozen_label = "この団体トーナメントは凍結されているため、予約できません。"
     if sheet is None:
+        if (
+            event.reservations_open_until is not None
+            and event.reservations_open_until <= now
+        ):
+            return "予約の受付は終了しています。"
         return None
     if sheet.frozen_at is not None and sheet.frozen_at <= now:
         return frozen_label
@@ -2179,11 +2184,12 @@ def save_section_event(*, club, section_id, title, payload):
         "team_tournament",
     }
     results_public = timed and _flag(payload.get("results_public"))
-    open_until = (
-        _parse_when(payload.get("reservations_open_until"), "予約締切")
-        if timed
-        else None
-    )
+    if timed:
+        open_until = _parse_when(payload.get("reservations_open_until"), "予約締切")
+    elif payload.get("reservations_open_until"):
+        open_until = _parse_when(payload.get("reservations_open_until"), "予約締切")
+    else:
+        open_until = None
     starts_at = _parse_starts_at(payload.get("starts_at"))
     existing_event = Event.objects.filter(club=club, section_id=section_id).first()
     now = timezone.now()
@@ -2229,6 +2235,7 @@ def save_section_event(*, club, section_id, title, payload):
         "terms": terms,
         "picture": picture,
         "starts_at": starts_at,
+        "reservations_open_until": None if timed else open_until,
         "reservation_limit": _optional_cap(payload.get("reservation_limit")),
         "audience": audience,
         "visitor_booking_confirm": booking_confirm,
