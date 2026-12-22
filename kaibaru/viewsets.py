@@ -3780,7 +3780,19 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
         member_id = self.request.query_params.get("member")
         if not member_id:
             return MemberRecord.objects.none()
-        return records.filter(member_id=member_id)
+        try:
+            member_id = int(member_id)
+        except (TypeError, ValueError):
+            return MemberRecord.objects.none()
+        from .service_member_record import repair_member_booking_records
+
+        repair_member_booking_records()
+        records = self._readable().select_related("reservation", "member", "club")
+        return records.filter(
+            Q(reservation__member_id=member_id)
+            | Q(member_id=member_id, reservation__isnull=True)
+            | Q(member_id=member_id, reservation__member__isnull=True)
+        )
 
     def _club_or_none(self, club_id):
         try:

@@ -1,7 +1,7 @@
 import random
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 
 from .models import (
@@ -163,6 +163,16 @@ def _record_user(reservation):
     return member.owner or member.user
 
 
+def repair_member_booking_records():
+    """Keep event records on the member who made the booking."""
+    mismatched = MemberRecord.objects.filter(
+        reservation__member_id__isnull=False,
+    ).exclude(member_id=F("reservation__member_id"))
+    for record in mismatched.select_related("reservation"):
+        record.member_id = record.reservation.member_id
+        record.save(update_fields=["member", "updated_at"])
+
+
 def keep_record_users_for_member(member):
     """Stamp the account on this member's records before the member is removed."""
     user = member.owner or member.user
@@ -214,7 +224,7 @@ def _sync_member_record(
         return
 
     update_fields = ["event", "kind", "result", "updated_at"]
-    if record.member_id is None and reservation.member_id:
+    if reservation.member_id and record.member_id != reservation.member_id:
         record.member = reservation.member
         update_fields.append("member")
     if record.user_id is None and account is not None:
