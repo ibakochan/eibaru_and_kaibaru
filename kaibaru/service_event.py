@@ -2145,9 +2145,26 @@ def save_section_event(*, club, section_id, title, payload):
     if booking_confirm not in (CONFIRM_EMAIL_LINK, CONFIRM_INSTANT):
         raise ValueError("予約の進め方の設定が正しくありません。")
 
+    kind = payload.get("kind") or "standard"
+    if kind not in {
+        "standard",
+        "test",
+        "competition",
+        "duel",
+        "tournament",
+        "team_battle",
+        "team_tournament",
+    }:
+        raise ValueError("イベントの種類が正しくありません。")
+
     booking_auth = str(payload.get("visitor_booking_auth") or "").strip()
     if not booking_auth:
-        booking_auth = visitor_booking_auth(club)
+        creating = not Event.objects.filter(club=club, section_id=section_id).exists()
+        booking_auth = (
+            AUTH_LOGIN_REQUIRED
+            if creating and kind != "standard"
+            else visitor_booking_auth(club)
+        )
     if booking_auth not in (AUTH_GUEST, AUTH_LOGIN_REQUIRED):
         raise ValueError("ログインの設定が正しくありません。")
 
@@ -2164,17 +2181,6 @@ def save_section_event(*, club, section_id, title, payload):
         raise ValueError("画像のURLが長すぎます。")
 
     prices = _event_prices(payload, audience)
-    kind = payload.get("kind") or "standard"
-    if kind not in {
-        "standard",
-        "test",
-        "competition",
-        "duel",
-        "tournament",
-        "team_battle",
-        "team_tournament",
-    }:
-        raise ValueError("イベントの種類が正しくありません。")
     timed = kind in {
         "test",
         "competition",
