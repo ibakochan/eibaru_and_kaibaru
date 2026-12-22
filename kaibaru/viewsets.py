@@ -2766,11 +2766,11 @@ class EventReservationViewSet(viewsets.ViewSet):
 
     @action(
         detail=False,
-        methods=["post"],
+        methods=["post", "delete"],
         url_path=r"result/(?P<reservation_id>\d+)",
     )
     def result(self, request, reservation_id=None):
-        from .service_member_record import set_test_result
+        from .service_member_record import clear_test_result, set_test_result
 
         if not request.user.is_authenticated:
             return Response(
@@ -2810,12 +2810,15 @@ class EventReservationViewSet(viewsets.ViewSet):
             )
 
         try:
-            saved = set_test_result(
-                reservation,
-                request.data.get("result"),
-                request.data.get("description"),
-                request.data.get("details"),
-            )
+            if request.method == "DELETE":
+                saved = clear_test_result(reservation)
+            else:
+                saved = set_test_result(
+                    reservation,
+                    request.data.get("result"),
+                    request.data.get("description"),
+                    request.data.get("details"),
+                )
         except ValueError as exc:
             return Response(
                 {"detail": str(exc)},

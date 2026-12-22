@@ -303,6 +303,26 @@ def set_test_result(reservation, result_text, description=None, details=None):
     }
 
 
+@transaction.atomic
+def clear_test_result(reservation):
+    test = event_test(reservation.event)
+    if test is None:
+        raise ValueError("テストの結果だけ入力できます。")
+
+    TestResult.objects.filter(reservation=reservation, test=test).delete()
+    MemberRecord.objects.filter(
+        reservation=reservation,
+        kind=MemberRecord.Kind.TEST,
+        division__isnull=True,
+        bracket__isnull=True,
+    ).delete()
+    return {
+        "result": "",
+        "description": "",
+        "details": [],
+    }
+
+
 def sync_test_result_from_record(record):
     if not record.reservation_id:
         return
