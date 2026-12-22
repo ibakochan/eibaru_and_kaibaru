@@ -2779,6 +2779,8 @@ class TestResult(models.Model):
         related_name="test_result",
     )
     score = models.CharField(max_length=80, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    details = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return f"{self.reservation.full_name} - {self.score}"

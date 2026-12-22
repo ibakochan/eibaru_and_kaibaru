@@ -2810,7 +2810,12 @@ class EventReservationViewSet(viewsets.ViewSet):
             )
 
         try:
-            score = set_test_result(reservation, request.data.get("result"))
+            saved = set_test_result(
+                reservation,
+                request.data.get("result"),
+                request.data.get("description"),
+                request.data.get("details"),
+            )
         except ValueError as exc:
             return Response(
                 {"detail": str(exc)},
@@ -2818,7 +2823,13 @@ class EventReservationViewSet(viewsets.ViewSet):
             )
 
         return Response(
-            {"id": reservation.id, "result": score, "place": None},
+            {
+                "id": reservation.id,
+                "result": saved["result"],
+                "description": saved["description"],
+                "details": saved["details"],
+                "place": None,
+            },
             status=status.HTTP_200_OK,
         )
 

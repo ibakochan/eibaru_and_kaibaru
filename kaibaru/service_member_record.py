@@ -85,17 +85,17 @@ def visible_test_results(event, user):
         return None
 
     rows = _visible_paid_rows(event, test.results_public, user)
-    scores = dict(
-        TestResult.objects.filter(test=test, reservation__in=rows).values_list(
-            "reservation_id",
-            "score",
-        )
-    )
+    saved = {
+        item.reservation_id: item
+        for item in TestResult.objects.filter(test=test, reservation__in=rows)
+    }
     return [
         {
             "id": row.id,
             "full_name": row.full_name,
-            "result": scores.get(row.id, ""),
+            "result": saved[row.id].score if row.id in saved else "",
+            "description": saved[row.id].description if row.id in saved else "",
+            "details": saved[row.id].details if row.id in saved else [],
             "place": None,
             "price_name": row.price_name,
             "amount": row.amount,
@@ -179,6 +179,7 @@ def _sync_member_record(
     division=None,
     bracket=None,
     record_name=None,
+    description=None,
 ):
     account = _record_user(reservation)
     if not reservation.member_id and account is None:
@@ -207,6 +208,7 @@ def _sync_member_record(
             name=name,
             occurred_on=occurred_on,
             result=score,
+            description=description if description is not None else "",
             details=details if details is not None else [],
         )
         return
@@ -233,11 +235,39 @@ def _sync_member_record(
     if details is not None:
         record.details = details
         update_fields.append("details")
+    if description is not None:
+        record.description = description
+        update_fields.append("description")
     record.save(update_fields=update_fields)
 
 
+def _clean_result_details(value):
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValueError("詳細は項目の一覧で入力してください。")
+    cleaned = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or "").strip()
+        detail_value = str(item.get("value") or "").strip()
+        if not label and not detail_value:
+            continue
+        if not label:
+            raise ValueError("項目名を入力してください。")
+        if len(label) > 40:
+            raise ValueError("項目名は40文字以内にしてください。")
+        if len(detail_value) > 200:
+            raise ValueError("項目の内容は200文字以内にしてください。")
+        cleaned.append({"label": label, "value": detail_value})
+    if len(cleaned) > 30:
+        raise ValueError("項目は30件までです。")
+    return cleaned
+
+
 @transaction.atomic
-def set_test_result(reservation, result_text):
+def set_test_result(reservation, result_text, description=None, details=None):
     test = event_test(reservation.event)
     if test is None:
         raise ValueError("テストの結果だけ入力できます。")
@@ -245,13 +275,32 @@ def set_test_result(reservation, result_text):
     text = str(result_text or "").strip()
     if len(text) > 80:
         raise ValueError("結果は80文字以内にしてください。")
+    note = str(description or "").strip()
+    if len(note) > 4000:
+        raise ValueError("説明は4000文字以内にしてください。")
+    cleaned_details = _clean_result_details(details)
 
     TestResult.objects.update_or_create(
         reservation=reservation,
-        defaults={"test": test, "score": text},
+        defaults={
+            "test": test,
+            "score": text,
+            "description": note,
+            "details": cleaned_details,
+        },
     )
-    _sync_member_record(reservation, text, MemberRecord.Kind.TEST)
-    return text
+    _sync_member_record(
+        reservation,
+        text,
+        MemberRecord.Kind.TEST,
+        cleaned_details,
+        description=note,
+    )
+    return {
+        "result": text,
+        "description": note,
+        "details": cleaned_details,
+    }
 
 
 def sync_test_result_from_record(record):
@@ -263,7 +312,12 @@ def sync_test_result_from_record(record):
         return
     TestResult.objects.update_or_create(
         reservation=reservation,
-        defaults={"test": test, "score": record.result},
+        defaults={
+            "test": test,
+            "score": record.result,
+            "description": record.description or "",
+            "details": record.details or [],
+        },
     )
 
 
