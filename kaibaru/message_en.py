@@ -36,6 +36,7 @@ MESSAGE_EN = {
     "このイベントは満員です。": "This event is full.",
     "この予約はすでにキャンセルされています。": "This booking is already canceled.",
     "この予約はすでに終了しているため、キャンセルできません。": "This booking has already finished, so it can't be canceled.",
+    "イベントの開催後は、自分ではキャンセルできません。クラブのオーナーに連絡してください。": "After the event has started, you can't cancel this yourself. Contact the club owner.",
     "この予約はすでに終了しているため、キャンセルを取り消せません。": "This booking has already finished, so the cancellation can't be undone.",
     "この日時はすでに別の予約で埋まっています。": "That time is already booked.",
     "この時間に空いているワーカーがいません。": "No one is free at that time.",

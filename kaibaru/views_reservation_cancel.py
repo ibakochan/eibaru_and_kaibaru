@@ -9,7 +9,7 @@ from .reservation_cancel import (
     KEY_TAKEN,
     REFUND_IN_PROGRESS_CANCEL,
     REFUND_IN_PROGRESS_UNDO,
-    cancel_is_closed,
+    cancel_closed_message,
     is_card_charge,
     participant_may_restore,
     read_cancel_token,
@@ -74,9 +74,10 @@ def cancel_reservation(request, token):
         context["message"] = REFUND_IN_PROGRESS_CANCEL
         return _render(request, context)
 
-    if cancel_is_closed(kind, reservation):
+    closed = cancel_closed_message(request, kind, reservation)
+    if closed:
         context["mode"] = "closed"
-        context["message"] = "この予約はすでに終了しているため、キャンセルできません。"
+        context["message"] = closed
         return _render(request, context)
 
     cash_block = _cash_cancel_block(request, reservation)
@@ -117,9 +118,10 @@ def cancel_reservation(request, token):
             context["message"] = REFUND_IN_PROGRESS_CANCEL
             return _render(request, context)
 
-        if cancel_is_closed(kind, locked):
+        closed = cancel_closed_message(request, kind, locked)
+        if closed:
             context["mode"] = "closed"
-            context["message"] = "この予約はすでに終了しているため、キャンセルできません。"
+            context["message"] = closed
             return _render(request, context)
 
         cash_block = _cash_cancel_block(request, locked)

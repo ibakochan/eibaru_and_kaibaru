@@ -82,6 +82,11 @@ def is_ticket_booking(reservation):
 REFUND_IN_PROGRESS_CANCEL = "返金の処理中のため、キャンセルできません。"
 REFUND_IN_PROGRESS_UNDO = "返金の処理中のため、キャンセルを取り消せません。"
 KEY_TAKEN = "この日時はすでに別の予約で埋まっています。"
+CANCEL_ALREADY_FINISHED = "この予約はすでに終了しているため、キャンセルできません。"
+EVENT_STARTED_SELF_CANCEL = (
+    "イベントの開催後は、自分ではキャンセルできません。"
+    "クラブのオーナーに連絡してください。"
+)
 
 
 def refund_in_progress(reservation):
@@ -408,3 +413,23 @@ def cancel_is_closed(kind, reservation):
             return False
         return reservation.start_time <= timezone.localtime().time()
     return reservation.event.starts_at <= now
+
+
+def club_owner_request(request, reservation):
+    user = getattr(request, "user", None)
+    return (
+        user is not None
+        and getattr(user, "is_authenticated", False)
+        and reservation.club.owner_id == user.id
+    )
+
+
+def cancel_closed_message(request, kind, reservation):
+    """Why this cancel is closed, or None when the requester may still cancel."""
+    if not cancel_is_closed(kind, reservation):
+        return None
+    if kind == "event" and club_owner_request(request, reservation):
+        return None
+    if kind == "event":
+        return EVENT_STARTED_SELF_CANCEL
+    return CANCEL_ALREADY_FINISHED

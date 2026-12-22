@@ -2863,6 +2863,8 @@ def _event_reservation_urls(row, user, event):
         if not participant_may_restore(row):
             return None, None
         return None, restore_url(row.club, "event", row.id)
+    if event.starts_at <= timezone.now():
+        return None, None
     return cancel_url(row.club, "event", row.id), None
 
 

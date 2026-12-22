@@ -13,6 +13,7 @@ _PAGE_EN = {
     "確定した予約のみキャンセルできます。": "Only a confirmed booking can be cancelled.",
     "この予約はすでにキャンセルされています。": "This booking is already cancelled.",
     "この予約はすでに終了しているため、キャンセルできません。": "This booking has already finished, so it can't be cancelled.",
+    "イベントの開催後は、自分ではキャンセルできません。クラブのオーナーに連絡してください。": "After the event has started, you can't cancel this yourself. Contact the club owner.",
     "この予約はキャンセルされていません。": "This booking is not cancelled.",
     "定員に達しているため、キャンセルを取り消せません。": "This is full, so the cancellation can't be undone.",
     "この時間に空いているワーカーがいません。": "No one is free at that time.",
