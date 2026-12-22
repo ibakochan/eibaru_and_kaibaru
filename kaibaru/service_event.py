@@ -2215,19 +2215,21 @@ def save_section_event(*, club, section_id, title, payload):
         if sheet_model is not None and existing_event is not None
         else None
     )
-    freeze_at = (
-        _scheduled_freeze(
+    existing_frozen_at = (
+        existing_sheet.frozen_at if existing_sheet is not None else None
+    )
+    if timed and "frozen_at" in payload:
+        freeze_at = _scheduled_freeze(
             payload=payload,
             open_until=open_until,
-            existing_frozen_at=(
-                existing_sheet.frozen_at if existing_sheet is not None else None
-            ),
+            existing_frozen_at=existing_frozen_at,
         )
-        if timed
-        else None
-    )
-    if freeze_at is not None and freeze_at >= starts_at:
-        raise ValueError("凍結は開催日時より前にしてください。")
+        if freeze_at is not None and freeze_at >= starts_at:
+            raise ValueError("凍結は開催日時より前にしてください。")
+    elif timed:
+        freeze_at = existing_frozen_at
+    else:
+        freeze_at = None
 
     defaults = {
         "title": clean_title[:200],
