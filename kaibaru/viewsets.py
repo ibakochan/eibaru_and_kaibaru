@@ -1911,6 +1911,9 @@ class MemberViewSet(viewsets.ModelViewSet):
         member.ticket_grants.update(member_name=full_name)
         member.teacher_invoices.update(instructor_name=full_name)
 
+        from .service_member_record import keep_record_users_for_member
+
+        keep_record_users_for_member(member)
         was_worker = bool(member.is_worker)
         member.delete()
         if was_worker:
@@ -3741,17 +3744,35 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return MemberRecord.objects.none()
         return MemberRecord.objects.filter(
-            Q(club__owner=user) | Q(member__owner=user) | Q(member__user=user)
+            Q(club__owner=user)
+            | Q(user=user)
+            | Q(member__owner=user)
+            | Q(member__user=user)
         )
 
     def get_queryset(self):
-        records = self._readable().select_related("reservation")
-        if self.action == "list":
-            member_id = self.request.query_params.get("member")
-            if not member_id:
+        records = self._readable().select_related("reservation", "member", "club")
+        if self.action != "list":
+            return records
+        if self.request.query_params.get("unattached") == "1":
+            club_id = self.request.query_params.get("club")
+            if not club_id:
                 return MemberRecord.objects.none()
-            return records.filter(member_id=member_id)
-        return records
+            records = records.filter(club_id=club_id, member__isnull=True)
+            account_id = self.request.query_params.get("account")
+            if account_id and has_permission(self.request.user, self._club_or_none(club_id), "members"):
+                return records.filter(user_id=account_id)
+            return records.filter(user=self.request.user)
+        member_id = self.request.query_params.get("member")
+        if not member_id:
+            return MemberRecord.objects.none()
+        return records.filter(member_id=member_id)
+
+    def _club_or_none(self, club_id):
+        try:
+            return Club.objects.filter(id=int(club_id)).first()
+        except (TypeError, ValueError):
+            return None
 
     def list(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
@@ -3759,6 +3780,14 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
                 {"detail": "ログインしてください。"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        if request.query_params.get("unattached") == "1":
+            club = self._club_or_none(request.query_params.get("club"))
+            if club is None:
+                return Response(
+                    {"detail": "クラブを指定してください。"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            return super().list(request, *args, **kwargs)
         member_id = request.query_params.get("member")
         if not member_id:
             return Response(
@@ -3797,8 +3826,8 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
             )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        member = serializer.validated_data["member"]
-        if member.club_id is None:
+        member = serializer.validated_data.get("member")
+        if member is None or member.club_id is None:
             return Response(
                 {"detail": "会員が見つかりません。"},
                 status=status.HTTP_404_NOT_FOUND,
@@ -3806,7 +3835,12 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
         denied = self._require_owner(member.club)
         if denied is not None:
             return denied
-        serializer.save(club=member.club, event=None, reservation=None)
+        serializer.save(
+            club=member.club,
+            user=member.owner or member.user,
+            event=None,
+            reservation=None,
+        )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def partial_update(self, request, *args, **kwargs):
@@ -3816,6 +3850,12 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
             return denied
         serializer = self.get_serializer(record, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        next_member = serializer.validated_data.get("member", record.member)
+        if next_member is not None and next_member.club_id != record.club_id:
+            return Response(
+                {"detail": "会員が見つかりません。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
         from django.db import transaction
         from .service_member_record import (
             sync_competition_place_from_record,
@@ -3827,6 +3867,11 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
         from .service_tournament import sync_tournament_from_record
         with transaction.atomic():
             serializer.save()
+            record.refresh_from_db()
+            if record.user_id is None and record.member_id:
+                record.user = record.member.owner or record.member.user
+                if record.user_id:
+                    record.save(update_fields=["user", "updated_at"])
             try:
                 sync_test_result_from_record(record)
                 sync_competition_place_from_record(record)
@@ -3849,6 +3894,76 @@ class MemberRecordViewSet(viewsets.ModelViewSet):
             return denied
         record.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["post"])
+    def attach(self, request):
+        if not request.user.is_authenticated:
+            return Response(
+                {"detail": "ログインしてください。"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            member_id = int(request.data.get("member"))
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "会員を指定してください。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        raw_ids = request.data.get("ids") or []
+        if not isinstance(raw_ids, list) or not raw_ids:
+            return Response(
+                {"detail": "記録を選んでください。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            record_ids = [int(item) for item in raw_ids]
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "記録を選んでください。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        member = Member.objects.filter(id=member_id).select_related("club").first()
+        if member is None or member.club_id is None:
+            return Response(
+                {"detail": "会員が見つかりません。"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        owns_member = member.owner_id == request.user.id or member.user_id == request.user.id
+        can_manage = has_permission(request.user, member.club, "members")
+        if not owns_member and not can_manage:
+            return Response(
+                {"detail": "許可なし"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        records = list(
+            MemberRecord.objects.filter(
+                id__in=record_ids,
+                club=member.club,
+                member__isnull=True,
+            )
+        )
+        if len(records) != len(set(record_ids)):
+            return Response(
+                {"detail": "付けられる記録が見つかりません。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        for record in records:
+            if can_manage:
+                continue
+            if record.user_id != request.user.id:
+                return Response(
+                    {"detail": "許可なし"},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        MemberRecord.objects.filter(id__in=record_ids).update(member=member)
+        account = member.owner or member.user
+        if account is not None:
+            MemberRecord.objects.filter(id__in=record_ids, user__isnull=True).update(user=account)
+        attached = MemberRecord.objects.filter(id__in=record_ids).select_related("reservation")
+        return Response(MemberRecordSerializer(attached, many=True, context={"request": request}).data)
 
 
 LESSON_PERMISSION_MESSAGE = (

@@ -3337,8 +3337,17 @@ class MemberRecord(models.Model):
     )
     member = models.ForeignKey(
         Member,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="records",
+    )
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="member_records",
     )
     event = models.ForeignKey(
         Event,
@@ -3385,10 +3394,12 @@ class MemberRecord(models.Model):
         ordering = ["-occurred_on", "-id"]
         indexes = [
             models.Index(fields=["member", "occurred_on"]),
+            models.Index(fields=["user", "occurred_on"]),
         ]
 
     def __str__(self):
-        return f"{self.member.full_name} - {self.name}"
+        who = self.member.full_name if self.member_id else "Visitor"
+        return f"{who} - {self.name}"
 
 
 class ExpenseReceipt(models.Model):

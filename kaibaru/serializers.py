@@ -2898,6 +2898,7 @@ class MemberRecordSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "member",
+            "user",
             "event",
             "reservation",
             "kind",
@@ -2912,6 +2913,7 @@ class MemberRecordSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = [
+            "user",
             "event",
             "reservation",
             "price_name",
@@ -2919,6 +2921,9 @@ class MemberRecordSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {
+            "member": {"required": False, "allow_null": True},
+        }
 
     def get_price_name(self, record):
         reservation = record.reservation
@@ -2934,7 +2939,19 @@ class MemberRecordSerializer(serializers.ModelSerializer):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance is not None:
+        from .manager_permissions import has_permission
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        club = getattr(self.instance, "club", None) if self.instance is not None else None
+        can_reassign = (
+            self.instance is not None
+            and user is not None
+            and getattr(user, "is_authenticated", False)
+            and club is not None
+            and has_permission(user, club, "members")
+        )
+        if self.instance is not None and not can_reassign:
             self.fields["member"].read_only = True
 
     def validate_name(self, value):

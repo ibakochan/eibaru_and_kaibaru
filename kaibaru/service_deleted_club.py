@@ -270,6 +270,9 @@ def _delete_members(club):
         member.ticket_grants.update(member_name=full_name)
         member.teacher_invoices.update(instructor_name=full_name)
         _clear_file(member, "picture")
+        from .service_member_record import keep_record_users_for_member
+
+        keep_record_users_for_member(member)
         member.delete()
 
 

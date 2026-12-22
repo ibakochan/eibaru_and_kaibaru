@@ -1104,6 +1104,9 @@ def remove_owner_worker(club, actor, member):
         WorkerTimeOff.objects.filter(worker=member).delete()
         WorkerPay.objects.filter(worker=member).delete()
         WorkerProfile.objects.filter(worker=member).delete()
+        from .service_member_record import keep_record_users_for_member
+
+        keep_record_users_for_member(member)
         member.delete()
     sync_worker_quantity(club)
     return {"ok": True, "mode": summary["mode"], "summary": summary}, None

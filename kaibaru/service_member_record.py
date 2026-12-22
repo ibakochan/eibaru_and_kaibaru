@@ -154,6 +154,23 @@ def purchased_price(reservation):
     )
 
 
+def _record_user(reservation):
+    if reservation.user_id:
+        return reservation.user
+    member = reservation.member
+    if member is None:
+        return None
+    return member.owner or member.user
+
+
+def keep_record_users_for_member(member):
+    """Stamp the account on this member's records before the member is removed."""
+    user = member.owner or member.user
+    if user is None:
+        return
+    MemberRecord.objects.filter(member=member, user__isnull=True).update(user=user)
+
+
 def _sync_member_record(
     reservation,
     score,
@@ -163,7 +180,8 @@ def _sync_member_record(
     bracket=None,
     record_name=None,
 ):
-    if not reservation.member_id:
+    account = _record_user(reservation)
+    if not reservation.member_id and account is None:
         return
 
     occurred_on = timezone.localtime(reservation.event.starts_at).date()
@@ -180,6 +198,7 @@ def _sync_member_record(
         MemberRecord.objects.create(
             club=reservation.club,
             member=reservation.member,
+            user=account,
             event=reservation.event,
             reservation=reservation,
             division=division,
@@ -192,11 +211,16 @@ def _sync_member_record(
         )
         return
 
-    record.member = reservation.member
+    update_fields = ["event", "kind", "result", "updated_at"]
+    if record.member_id is None and reservation.member_id:
+        record.member = reservation.member
+        update_fields.append("member")
+    if record.user_id is None and account is not None:
+        record.user = account
+        update_fields.append("user")
     record.event = reservation.event
     record.kind = kind
     record.result = score
-    update_fields = ["member", "event", "kind", "result", "updated_at"]
     if record_name:
         record.name = name
         update_fields.append("name")
