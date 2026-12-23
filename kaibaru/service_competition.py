@@ -144,7 +144,13 @@ def create_division(competition, name):
     if count >= 30:
         raise ValueError("種目は30件までです。")
     position = (competition.divisions.order_by("-position").values_list("position", flat=True).first() or 0) + 1
-    cleaned = _clean_name(name, f"種目{count + 1}")
+    from .club_language import pick
+
+    club = competition.event.club
+    cleaned = _clean_name(
+        name,
+        pick(club, f"種目{count + 1}", f"Event {count + 1}"),
+    )
     if competition.divisions.filter(name=cleaned).exists():
         raise ValueError("同じ名前の種目がすでにあります。")
     Division.objects.create(competition=competition, name=cleaned, position=position)
