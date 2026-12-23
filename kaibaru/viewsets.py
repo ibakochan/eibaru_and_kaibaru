@@ -3185,6 +3185,19 @@ class TournamentViewSet(viewsets.ViewSet):
         )
 
     @action(detail=True, methods=["post"])
+    def shuffle(self, request, pk=None):
+        from .service_tournament import shuffle_bracket
+
+        return self._run(
+            request,
+            pk,
+            lambda tournament: shuffle_bracket(
+                tournament,
+                request.data.get("bracket_id"),
+            ),
+        )
+
+    @action(detail=True, methods=["post"])
     def winner(self, request, pk=None):
         from .service_tournament import set_tournament_winner
 
@@ -3713,6 +3726,19 @@ class TeamTournamentViewSet(viewsets.ViewSet):
                 request.data.get("bracket_id"),
                 request.data.get("team_id"),
                 request.data.get("direction"),
+            ),
+        )
+
+    @action(detail=True, methods=["post"])
+    def shuffle(self, request, pk=None):
+        from .service_team_tournament import shuffle_bracket
+
+        return self._run(
+            request,
+            pk,
+            lambda tournament: shuffle_bracket(
+                tournament,
+                request.data.get("bracket_id"),
             ),
         )
 

@@ -1,3 +1,5 @@
+import random
+
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q
 
@@ -804,6 +806,23 @@ def move_team(tournament, bracket_id, team_id, direction):
     if other < 0 or other >= len(entries):
         return
     entries[index], entries[other] = entries[other], entries[index]
+    for position, entry in enumerate(entries, start=1):
+        if entry.position != position:
+            entry.position = position
+            entry.save(update_fields=["position"])
+    _materialize(bracket)
+    _refresh_all(bracket)
+
+
+@transaction.atomic
+def shuffle_bracket(tournament, bracket_id):
+    bracket = _bracket(tournament, bracket_id)
+    if _locked(bracket):
+        raise ValueError("勝敗が決まっているので、順番は変えられません。")
+    entries = list(bracket.entries.select_for_update().order_by("position", "id"))
+    if len(entries) < 2:
+        return
+    random.shuffle(entries)
     for position, entry in enumerate(entries, start=1):
         if entry.position != position:
             entry.position = position
