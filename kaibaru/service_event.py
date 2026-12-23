@@ -393,6 +393,10 @@ class EventReservationService:
         email = member.owner.email.strip().lower()
         full_name = member.full_name.strip()
         phone_number = (member.phone_number or "").strip()
+        from .discounts import calculate_age
+
+        member_age = calculate_age(member.birth_date)
+        member_gender = member.gender or ""
         reservation_key = member_reservation_key(event, member)
         now = timezone.now()
         hold_cutoff = hold_cutoff_at(now)
@@ -565,6 +569,8 @@ class EventReservationService:
                 existing.full_name = full_name
                 existing.email = email
                 existing.phone_number = phone_number
+                existing.age = member_age
+                existing.gender = member_gender or ""
                 existing.amount = amount
                 existing.price_name = price_name
                 existing.currency = "jpy"
@@ -601,6 +607,8 @@ class EventReservationService:
                     full_name=full_name,
                     email=email,
                     phone_number=phone_number,
+                    age=member_age,
+                    gender=member_gender or "",
                     amount=amount,
                     price_name=price_name,
                     currency="jpy",
@@ -677,12 +685,15 @@ class EventReservationService:
         price_id=None,
         terms_accepted=False,
         payment_method="",
+        age=None,
+        gender="",
     ):
         from .visitor_booking import (
             assert_event_booking_auth,
             create_result_from_begin,
             event_booking_confirm,
         )
+        from .reservation_person import parse_required_age_gender
 
         club = event.club
 
@@ -710,6 +721,8 @@ class EventReservationService:
 
         if not full_name:
             raise ValueError("お名前を入力してください。")
+
+        age, gender = parse_required_age_gender(age, gender)
 
         if user is not None:
             email = (user.email or "").strip().lower()
@@ -744,6 +757,8 @@ class EventReservationService:
                     reservation_key=reservation_key,
                     terms_accepted=terms_accepted,
                     payment_method=payment_method,
+                    age=age,
+                    gender=gender,
                 )
                 if getattr(reservation, "_reopened", False):
                     return _paid_result(reservation)
@@ -797,6 +812,8 @@ class EventReservationService:
                 payment_method=method,
                 full_name=full_name,
                 phone_number=phone_number,
+                age=age,
+                gender=gender,
             ):
                 raise ValueError("このイベントはすでに予約済みです。")
             return _finish_event_visitor_instant(
@@ -823,6 +840,8 @@ def _revise_event_checkout(
     payment_method,
     full_name,
     phone_number,
+    age=None,
+    gender="",
 ):
     from .reservation_checkout_recovery import (
         expire_checkout_session,
@@ -846,6 +865,8 @@ def _revise_event_checkout(
     reservation.payment_method = payment_method
     reservation.full_name = full_name
     reservation.phone_number = phone_number
+    reservation.age = age
+    reservation.gender = gender or ""
     reservation.stripe_checkout_session_id = None
     reservation.stripe_payment_intent_id = None
     reservation.save(
@@ -855,6 +876,8 @@ def _revise_event_checkout(
             "payment_method",
             "full_name",
             "phone_number",
+            "age",
+            "gender",
             "stripe_checkout_session_id",
             "stripe_payment_intent_id",
         ]
@@ -896,6 +919,8 @@ def _save_visitor_reservation(
     reservation_key,
     terms_accepted=False,
     payment_method="",
+    age=None,
+    gender="",
 ):
     now = timezone.now()
     hold_cutoff = hold_cutoff_at(now)
@@ -990,6 +1015,8 @@ def _save_visitor_reservation(
         ):
             existing.full_name = full_name
             existing.phone_number = phone_number
+            existing.age = age
+            existing.gender = gender or ""
             existing.amount = amount
             existing.payment_method = method
             existing.price_name = price_name
@@ -1000,6 +1027,8 @@ def _save_visitor_reservation(
                 update_fields=[
                     "full_name",
                     "phone_number",
+                    "age",
+                    "gender",
                     "amount",
                     "payment_method",
                     "price_name",
@@ -1027,6 +1056,8 @@ def _save_visitor_reservation(
         existing.full_name = full_name
         existing.email = email
         existing.phone_number = phone_number
+        existing.age = age
+        existing.gender = gender or ""
         existing.amount = amount
         existing.price_name = price_name
         existing.currency = "jpy"
@@ -1064,6 +1095,8 @@ def _save_visitor_reservation(
         full_name=full_name,
         email=email,
         phone_number=phone_number,
+        age=age,
+        gender=gender or "",
         amount=amount,
         price_name=price_name,
         currency="jpy",

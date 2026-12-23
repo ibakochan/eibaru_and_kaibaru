@@ -2685,6 +2685,13 @@ class EventReservation(models.Model):
     full_name = models.CharField(max_length=200)
     email = models.EmailField()
     phone_number = models.CharField(max_length=30, blank=True, default="")
+    age = models.PositiveIntegerField(null=True, blank=True)
+    gender = models.CharField(
+        max_length=10,
+        choices=[("male", "Male"), ("female", "Female")],
+        blank=True,
+        default="",
+    )
     amount = models.PositiveIntegerField(default=0)
     net_yen = models.IntegerField(
         null=True,

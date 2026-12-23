@@ -186,7 +186,7 @@ def placed_ids_for_event(event):
 
 
 def _battle_members():
-    return BattleMember.objects.select_related("reservation").order_by("position", "id")
+    return BattleMember.objects.select_related("reservation", "reservation__member").order_by("position", "id")
 
 
 def _battle_team_with_members():
@@ -196,7 +196,7 @@ def _battle_team_with_members():
 
 
 def _tournament_team_members():
-    return TournamentTeamMember.objects.select_related("reservation").order_by("position", "id")
+    return TournamentTeamMember.objects.select_related("reservation", "reservation__member").order_by("position", "id")
 
 
 def _tournament_team_with_members():
@@ -227,7 +227,7 @@ def event_draw_prefetches():
                     queryset=Division.objects.order_by("position", "id").prefetch_related(
                         Prefetch(
                             "entries",
-                            queryset=DivisionEntry.objects.select_related("reservation").order_by(
+                            queryset=DivisionEntry.objects.select_related("reservation", "reservation__member").order_by(
                                 "position", "id"
                             ),
                         )
@@ -240,7 +240,7 @@ def event_draw_prefetches():
             queryset=Duel.objects.prefetch_related(
                 Prefetch(
                     "pairings",
-                    queryset=Pairing.objects.select_related("first", "second").order_by(
+                    queryset=Pairing.objects.select_related("first", "second", "first__member", "second__member").order_by(
                         "position", "id"
                     ),
                 )
@@ -254,7 +254,7 @@ def event_draw_prefetches():
                     queryset=Bracket.objects.order_by("position", "id").prefetch_related(
                         Prefetch(
                             "entries",
-                            queryset=BracketEntry.objects.select_related("reservation").order_by(
+                            queryset=BracketEntry.objects.select_related("reservation", "reservation__member").order_by(
                                 "position", "id"
                             ),
                         ),

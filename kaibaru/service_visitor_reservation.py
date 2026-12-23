@@ -328,6 +328,10 @@ def _prepare_visitor_request(
 
     assert_lesson_date_open(lesson, reservation_date)
 
+    from .reservation_person import parse_required_age_gender
+
+    age, gender = parse_required_age_gender(age, gender)
+
     assert_visitor_eligible_for_lesson(
         age=age,
         gender=gender,

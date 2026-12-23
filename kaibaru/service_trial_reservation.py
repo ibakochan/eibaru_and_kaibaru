@@ -440,6 +440,11 @@ def _clean_participants(participants, *, lesson):
         age = _clean_age(raw.get("age", None), label)
         gender = _clean_gender(raw.get("gender", ""), label)
 
+        if age is None:
+            raise ValueError(f"{label}の年齢を入力してください。")
+        if not gender:
+            raise ValueError(f"{label}の性別を入力してください。")
+
         try:
             assert_visitor_eligible_for_lesson(
                 age=age,

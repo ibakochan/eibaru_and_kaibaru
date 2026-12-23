@@ -47,11 +47,14 @@ def reservation_state(reservation):
 
 
 def _reservation_row(reservation, user=None):
+    from .reservation_person import reservation_person_fields
+
     lesson = reservation.lesson
     row = {
         "id": reservation.id,
         "date": reservation.reservation_date.isoformat(),
         "full_name": reservation.full_name or "",
+        **reservation_person_fields(reservation),
         "lesson_id": reservation.lesson_id,
         "lesson_title": lesson.title if lesson else "",
         "amount": int(reservation.amount or 0),
@@ -145,7 +148,7 @@ def reservation_month(club, year, month, user=None):
             reservation_date__year=year,
             reservation_date__month=month,
         )
-        .select_related("lesson", "club")
+        .select_related("lesson", "club", "member")
         .order_by("reservation_date", "id")
     )
     return {

@@ -28,12 +28,15 @@ def event_team_battle(event):
 
 
 def _person(reservation):
+    from .reservation_person import reservation_person_fields
+
     return {
         "id": reservation.id,
         "full_name": reservation.full_name,
         "member": reservation.member_id,
         "price_name": reservation.price_name,
         "amount": reservation.amount,
+        **reservation_person_fields(reservation),
     }
 
 

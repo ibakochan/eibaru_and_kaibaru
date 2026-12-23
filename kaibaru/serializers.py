@@ -2813,6 +2813,7 @@ def _event_is_past(event):
 
 def _event_reservation_detail(row, user=None):
     from .cash_reservations import cash_state, owner_cash_flags
+    from .reservation_person import reservation_person_fields
 
     detail = {
         "id": row.id,
@@ -2821,6 +2822,7 @@ def _event_reservation_detail(row, user=None):
         "full_name": row.full_name,
         "email": row.email,
         "phone_number": row.phone_number,
+        **reservation_person_fields(row),
         "status": row.status,
         "reservation_type": row.reservation_type,
         "amount": row.amount,
@@ -4260,6 +4262,8 @@ class ReservationSerializer(serializers.ModelSerializer):
     )
 
     instructor = serializers.SerializerMethodField()
+    age = serializers.SerializerMethodField()
+    gender = serializers.SerializerMethodField()
     cancel_url = serializers.SerializerMethodField()
     restore_url = serializers.SerializerMethodField()
     can_refund = serializers.SerializerMethodField()
@@ -4347,6 +4351,18 @@ class ReservationSerializer(serializers.ModelSerializer):
 
         email = (user.email or "").strip().lower()
         return bool(email) and (obj.email or "").strip().lower() == email
+
+    def get_age(self, obj):
+        from .reservation_person import reservation_age_and_gender
+
+        age, _gender = reservation_age_and_gender(obj)
+        return age
+
+    def get_gender(self, obj):
+        from .reservation_person import reservation_age_and_gender
+
+        _age, gender = reservation_age_and_gender(obj)
+        return gender
 
     def get_cancel_url(self, obj):
         if obj.canceled:

@@ -2829,30 +2829,14 @@ def create_visitor_reservation(
             status=400,
         )
 
-    age = None
-    if age_raw:
-        try:
-            age = int(age_raw)
-        except ValueError:
-            return JsonResponse(
-                {
-                    "error": "年齢の形式が正しくありません。"
-                },
-                status=400,
-            )
+    from .reservation_person import parse_required_age_gender
 
-        if age < 0 or age > 120:
-            return JsonResponse(
-                {
-                    "error": "年齢の形式が正しくありません。"
-                },
-                status=400,
-            )
-
-    if gender and gender not in ("male", "female"):
+    try:
+        age, gender = parse_required_age_gender(age_raw, gender)
+    except ValueError as exc:
         return JsonResponse(
             {
-                "error": "性別の指定が正しくありません。"
+                "error": str(exc)
             },
             status=400,
         )
@@ -3316,6 +3300,8 @@ def create_visitor_event_reservation(request, event_id):
             price_id=request.POST.get("price_id"),
             terms_accepted=request.POST.get("terms_accepted"),
             payment_method=request.POST.get("payment_method", ""),
+            age=request.POST.get("age", ""),
+            gender=request.POST.get("gender", ""),
         )
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
