@@ -2596,6 +2596,28 @@ class Event(models.Model):
         return f"{self.club.subdomain} - {self.title}"
 
 
+class EventAddon(models.Model):
+    """An optional extra that can be attached to one or more prices on an event."""
+
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name="addons",
+    )
+    name = models.CharField(max_length=80)
+    amount = models.PositiveIntegerField(
+        default=0,
+        help_text="Add-on price in yen. 0 means free.",
+    )
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.name} ¥{self.amount}"
+
+
 class EventPrice(models.Model):
     event = models.ForeignKey(
         Event,
@@ -2623,6 +2645,11 @@ class EventPrice(models.Model):
     )
     brackets = models.ManyToManyField(
         "Bracket",
+        blank=True,
+        related_name="prices",
+    )
+    addons = models.ManyToManyField(
+        EventAddon,
         blank=True,
         related_name="prices",
     )
@@ -2746,6 +2773,35 @@ class EventReservation(models.Model):
         return (
             f"{self.full_name} - {self.event.title} - {self.reservation_type}"
         )
+
+
+class EventReservationAddon(models.Model):
+    """Snapshot of an add-on chosen on an event booking.
+
+    Later edits to the event menu do not change a booking that was already made.
+    """
+
+    reservation = models.ForeignKey(
+        EventReservation,
+        on_delete=models.CASCADE,
+        related_name="addons",
+    )
+    addon = models.ForeignKey(
+        EventAddon,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reservation_snapshots",
+    )
+    name = models.CharField(max_length=80)
+    amount = models.PositiveIntegerField(default=0)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return f"{self.name} ¥{self.amount}"
 
 
 class Test(models.Model):

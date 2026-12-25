@@ -61,6 +61,25 @@ def cached_reverse_one(instance, name):
         return None
 
 
+def reservation_addons(reservation):
+    cached = getattr(reservation, "_prefetched_objects_cache", {}).get("addons")
+    if cached is not None:
+        return list(cached)
+    return list(reservation.addons.all())
+
+
+def reservation_addons_payload(reservation):
+    return [
+        {"name": addon.name, "amount": addon.amount}
+        for addon in reservation_addons(reservation)
+    ]
+
+
+def reservation_base_amount(reservation):
+    extra = sum(addon.amount for addon in reservation_addons(reservation))
+    return max(int(reservation.amount or 0) - extra, 0)
+
+
 def event_reservations(event):
     cached = getattr(event, "cached_reservations", None)
     if cached is not None:
@@ -68,6 +87,7 @@ def event_reservations(event):
     cached = list(
         EventReservation.objects.filter(event=event, is_deleted=False)
         .select_related("member", "club")
+        .prefetch_related("addons")
         .order_by("-created_at", "-id")
     )
     event.cached_reservations = cached
@@ -211,6 +231,7 @@ def event_reservation_prefetch():
         queryset=(
             EventReservation.objects.filter(is_deleted=False)
             .select_related("member", "club")
+            .prefetch_related("addons")
             .order_by("-created_at", "-id")
         ),
         to_attr="cached_reservations",

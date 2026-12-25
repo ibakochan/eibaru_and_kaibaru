@@ -3260,6 +3260,7 @@ def create_member_event_reservation(request, event_id):
             price_id=request.POST.get("price_id"),
             terms_accepted=request.POST.get("terms_accepted"),
             payment_method=request.POST.get("payment_method", ""),
+            addon_ids=posted_addon_ids(request),
         )
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
@@ -3302,6 +3303,7 @@ def create_visitor_event_reservation(request, event_id):
             payment_method=request.POST.get("payment_method", ""),
             age=request.POST.get("age", ""),
             gender=request.POST.get("gender", ""),
+            addon_ids=posted_addon_ids(request),
         )
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)

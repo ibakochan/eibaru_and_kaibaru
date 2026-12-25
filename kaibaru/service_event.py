@@ -35,8 +35,10 @@ from .models import (
     Division,
     Duel,
     Event,
+    EventAddon,
     EventPrice,
     EventReservation,
+    EventReservationAddon,
     TeamBattle,
     TeamTournament,
     Test,
@@ -90,7 +92,7 @@ def selected_event_price(event, price_id, kind=None):
     except (TypeError, ValueError):
         raise ValueError("料金を選んでください。")
 
-    price = event.prices.filter(id=price_pk).first()
+    price = event.prices.filter(id=price_pk).prefetch_related("addons").first()
     if price is None:
         raise ValueError("選択した料金は見つかりません。")
     if kind == "member" and not price.for_members:
@@ -98,6 +100,70 @@ def selected_event_price(event, price_id, kind=None):
     if kind == "visitor" and not price.for_visitors:
         raise ValueError("この料金は一般向けではありません。")
     return price
+
+
+def quote_event_selection(price, addon_ids=None):
+    allowed = {addon.id: addon for addon in price.addons.all()}
+    selected = []
+    seen = set()
+    for raw in addon_ids or []:
+        try:
+            addon_id = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError("選択した追加メニューは、この料金では選べません。")
+        if addon_id in seen:
+            continue
+        seen.add(addon_id)
+        addon = allowed.get(addon_id)
+        if addon is None:
+            raise ValueError("選択した追加メニューは、この料金では選べません。")
+        selected.append(addon)
+    extra = sum(addon.amount for addon in selected)
+    amount = normalize_paid_amount(price.amount + extra)
+    return amount, price.name, selected
+
+
+def reservation_addon_signature(reservation):
+    from .service_event_read import reservation_addons
+
+    return tuple((addon.name, addon.amount) for addon in reservation_addons(reservation))
+
+
+def selected_addon_signature(selected):
+    return tuple((addon.name, addon.amount) for addon in selected)
+
+
+def write_reservation_addons(reservation, selected):
+    reservation.addons.all().delete()
+    EventReservationAddon.objects.bulk_create([
+        EventReservationAddon(
+            reservation=reservation,
+            addon=addon,
+            name=addon.name,
+            amount=addon.amount,
+            position=index,
+        )
+        for index, addon in enumerate(selected)
+    ])
+    cache = getattr(reservation, "_prefetched_objects_cache", None)
+    if cache is not None:
+        cache.pop("addons", None)
+
+
+def event_addon_text(reservation, english=False):
+    from .service_event_read import reservation_addons
+
+    rows = reservation_addons(reservation)
+    if not rows:
+        return ""
+    parts = []
+    for addon in rows:
+        if addon.amount == 0:
+            yen = "Free" if english else "無料"
+        else:
+            yen = f"¥{addon.amount:,}"
+        parts.append(f"{addon.name} {yen}")
+    return (", " if english else "、").join(parts)
 
 
 def audience_allows(event, kind):
@@ -353,6 +419,7 @@ class EventReservationService:
         price_id,
         terms_accepted=False,
         payment_method="",
+        addon_ids=None,
     ):
         club = event.club
 
@@ -378,8 +445,7 @@ class EventReservationService:
         _require_registration_open(event)
 
         price = selected_event_price(event, price_id, "member")
-        amount = normalize_paid_amount(price.amount)
-        price_name = price.name
+        amount, price_name, selected_addons = quote_event_selection(price, addon_ids)
         _event_payment_method(club, event, payment_method, amount)
 
         if not member.full_name:
@@ -415,8 +481,10 @@ class EventReservationService:
 
             _require_terms_accepted(locked_event, terms_accepted)
             price = selected_event_price(locked_event, price_id, "member")
-            amount = normalize_paid_amount(price.amount)
-            price_name = price.name
+            amount, price_name, selected_addons = quote_event_selection(
+                price,
+                addon_ids,
+            )
             method = _event_payment_method(
                 club,
                 locked_event,
@@ -471,6 +539,8 @@ class EventReservationService:
                         amount=amount,
                         price_name=price_name,
                         payment_method=method,
+                    ) or reservation_addon_signature(existing) != selected_addon_signature(
+                        selected_addons
                     )
                     if same_person and not changed and not pays_at_venue:
                         open_checkout = payment_view
@@ -589,6 +659,7 @@ class EventReservationService:
                 existing.stripe_payment_intent_id = None
                 existing.confirmation_email_sent = False
                 existing.save()
+                write_reservation_addons(existing, selected_addons)
                 existing._renew_stripe_key = True
                 reservation = existing
             else:
@@ -618,6 +689,7 @@ class EventReservationService:
                         now if amount > 0 and not pays_at_venue else None
                     ),
                 )
+                write_reservation_addons(reservation, selected_addons)
 
         if amount == 0:
             _queue_confirmation(reservation.id)
@@ -687,6 +759,7 @@ class EventReservationService:
         payment_method="",
         age=None,
         gender="",
+        addon_ids=None,
     ):
         from .visitor_booking import (
             assert_event_booking_auth,
@@ -736,8 +809,7 @@ class EventReservationService:
                 raise ValueError("メールアドレスを入力してください。")
 
         price = selected_event_price(event, price_id, "visitor")
-        amount = normalize_paid_amount(price.amount)
-        price_name = price.name
+        amount, price_name, selected_addons = quote_event_selection(price, addon_ids)
         method = _event_payment_method(club, event, payment_method, amount)
         reservation_key = visitor_reservation_key(event, email)
         instant = event_booking_confirm(event) == "instant"
@@ -759,6 +831,7 @@ class EventReservationService:
                     payment_method=payment_method,
                     age=age,
                     gender=gender,
+                    addon_ids=addon_ids,
                 )
                 if getattr(reservation, "_reopened", False):
                     return _paid_result(reservation)
@@ -776,11 +849,15 @@ class EventReservationService:
                         "このイベントの予約はお支払い手続き中です。"
                         "メールのリンクからお支払いを続けてください。"
                     )
-                replace_checkout = resume_checkout and checkout_content_changed(
-                    reservation,
-                    amount=amount,
-                    price_name=price_name,
-                    payment_method=method,
+                replace_checkout = resume_checkout and (
+                    checkout_content_changed(
+                        reservation,
+                        amount=amount,
+                        price_name=price_name,
+                        payment_method=method,
+                    )
+                    or reservation_addon_signature(reservation)
+                    != selected_addon_signature(selected_addons)
                 )
                 if not instant and not resume_checkout:
                     _queue_start_email(token)
@@ -814,6 +891,7 @@ class EventReservationService:
                 phone_number=phone_number,
                 age=age,
                 gender=gender,
+                selected_addons=selected_addons,
             ):
                 raise ValueError("このイベントはすでに予約済みです。")
             return _finish_event_visitor_instant(
@@ -842,6 +920,7 @@ def _revise_event_checkout(
     phone_number,
     age=None,
     gender="",
+    selected_addons=None,
 ):
     from .reservation_checkout_recovery import (
         expire_checkout_session,
@@ -882,6 +961,7 @@ def _revise_event_checkout(
             "stripe_payment_intent_id",
         ]
     )
+    write_reservation_addons(reservation, selected_addons or [])
     return False
 
 
@@ -921,6 +1001,7 @@ def _save_visitor_reservation(
     payment_method="",
     age=None,
     gender="",
+    addon_ids=None,
 ):
     now = timezone.now()
     hold_cutoff = hold_cutoff_at(now)
@@ -934,8 +1015,7 @@ def _save_visitor_reservation(
 
     _require_terms_accepted(locked_event, terms_accepted)
     price = selected_event_price(locked_event, price_id, "visitor")
-    amount = normalize_paid_amount(price.amount)
-    price_name = price.name
+    amount, price_name, selected_addons = quote_event_selection(price, addon_ids)
     method = _event_payment_method(
         club,
         locked_event,
@@ -1037,6 +1117,7 @@ def _save_visitor_reservation(
                     "event",
                 ]
             )
+            write_reservation_addons(existing, selected_addons)
             return existing.start_token, existing
 
         assert_event_has_spots(
@@ -1076,6 +1157,7 @@ def _save_visitor_reservation(
         existing.stripe_refund_id = None
         existing.net_yen = None
         existing.save()
+        write_reservation_addons(existing, selected_addons)
         return token, existing
 
     assert_event_has_spots(
@@ -1104,6 +1186,7 @@ def _save_visitor_reservation(
         start_token=token,
         requested_at=now,
     )
+    write_reservation_addons(reservation, selected_addons)
     return token, reservation
 
 
@@ -1194,11 +1277,7 @@ def _create_checkout_session(
                 "price_data": {
                     "currency": reservation.currency or "jpy",
                     "product_data": {
-                        "name": (
-                            f"{event.title or 'イベント'} / {reservation.price_name}"
-                            if reservation.price_name
-                            else (event.title or "イベント")
-                        )[:250],
+                        "name": _checkout_product_name(event, reservation),
                     },
                     "unit_amount": persisted_charge_amount(reservation),
                 },
@@ -1437,12 +1516,24 @@ class EventStartService:
         return {"redirect_url": checkout_url}
 
 
+def _checkout_product_name(event, reservation):
+    title = event.title or "イベント"
+    parts = [title]
+    if reservation.price_name:
+        parts.append(reservation.price_name)
+    addon_names = [addon.name for addon in reservation.addons.all()]
+    if addon_names:
+        parts.append("、".join(addon_names))
+    return " / ".join(parts)[:250]
+
+
 def _load_start(token):
     if not token:
         return None
     return (
         EventReservation.objects
         .select_related("event", "club", "club__owner")
+        .prefetch_related("addons")
         .filter(start_token=token)
         .first()
     )
@@ -1462,6 +1553,8 @@ def _start_page(reservation):
         "event_title": event.title,
         "when_text": format_event_when(event, "en" if english else "ja"),
         "person_name": reservation.full_name,
+        "price_name": reservation.price_name,
+        "addon_text": event_addon_text(reservation, english),
         "total_amount": reservation.amount,
         "is_free": is_free,
         "is_cash": is_cash,
@@ -2213,7 +2306,8 @@ def save_section_event(*, club, section_id, title, payload):
     if len(picture) > 1000:
         raise ValueError("画像のURLが長すぎます。")
 
-    prices = _event_prices(payload, audience)
+    addons = _event_addons(payload)
+    prices = _event_prices(payload, audience, len(addons))
     timed = kind in {
         "test",
         "competition",
@@ -2347,6 +2441,16 @@ def save_section_event(*, club, section_id, title, payload):
         for price in event.prices.prefetch_related("divisions", "brackets")
     ]
     event.prices.all().delete()
+    event.addons.all().delete()
+    created_addons = [
+        EventAddon.objects.create(
+            event=event,
+            name=item["name"],
+            amount=item["amount"],
+            position=item["position"],
+        )
+        for item in addons
+    ]
     used = set()
     for item in prices:
         price = EventPrice.objects.create(
@@ -2366,6 +2470,8 @@ def save_section_event(*, club, section_id, title, payload):
             if bracket_ids:
                 price.brackets.set(Bracket.objects.filter(id__in=bracket_ids))
             break
+        if item["addon_indexes"]:
+            price.addons.set([created_addons[index] for index in item["addon_indexes"]])
     return event
 
 
@@ -2382,7 +2488,60 @@ def _price_flag(value, default=True):
     return default
 
 
-def _event_prices(payload, audience):
+def _event_addons(payload):
+    raw = payload.get("addons")
+    if raw in (None, ""):
+        return []
+    if not isinstance(raw, list):
+        raise ValueError("追加メニューの形式が正しくありません。")
+
+    cleaned = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        amount_raw = item.get("amount")
+        blank_amount = amount_raw is None or amount_raw == ""
+        if not name and blank_amount:
+            continue
+        if not name:
+            raise ValueError("追加メニューの名前を入力してください。")
+        if len(name) > 80:
+            raise ValueError("追加メニューの名前は80文字以内にしてください。")
+        amount = _optional_money(amount_raw, "追加メニュー")
+        cleaned.append({
+            "name": name,
+            "amount": 0 if amount is None else amount,
+            "position": len(cleaned),
+        })
+
+    if len(cleaned) > 20:
+        raise ValueError("追加メニューは20件までです。")
+    return cleaned
+
+
+def _addon_indexes(value, addon_count):
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValueError("追加メニューの付け方が正しくありません。")
+    indexes = []
+    seen = set()
+    for raw in value:
+        try:
+            index = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError("追加メニューの付け方が正しくありません。")
+        if index < 0 or index >= addon_count:
+            raise ValueError("追加メニューの付け方が正しくありません。")
+        if index in seen:
+            continue
+        seen.add(index)
+        indexes.append(index)
+    return indexes
+
+
+def _event_prices(payload, audience, addon_count=0):
     raw = payload.get("prices")
     if not isinstance(raw, list):
         raise ValueError("料金を1つ以上追加してください。")
@@ -2416,6 +2575,7 @@ def _event_prices(payload, audience):
             "for_members": for_members,
             "for_visitors": for_visitors,
             "position": len(cleaned),
+            "addon_indexes": _addon_indexes(item.get("addon_indexes"), addon_count),
         })
 
     if not cleaned:

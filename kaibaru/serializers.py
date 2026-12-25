@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import TicketType, TicketPackage, Reservation, Event, EventPrice, EventReservation, MemberRecord, MembershipPlanGroup, MemberPricingAdjustment, Discount, DiscountCondition, Member, Club, ClubNews, Lesson, Participation, SlateImage, JoinRequest, JoinRequestLevel, InvoiceItem, Invoice, Subscription, SubscriptionItem, LevelSystem
+from .models import TicketType, TicketPackage, Reservation, Event, EventAddon, EventPrice, EventReservation, MemberRecord, MembershipPlanGroup, MemberPricingAdjustment, Discount, DiscountCondition, Member, Club, ClubNews, Lesson, Participation, SlateImage, JoinRequest, JoinRequestLevel, InvoiceItem, Invoice, Subscription, SubscriptionItem, LevelSystem
 from types import SimpleNamespace
 from django.core.exceptions import ValidationError as DjangoValidationError
 
@@ -2814,6 +2814,7 @@ def _event_is_past(event):
 def _event_reservation_detail(row, user=None):
     from .cash_reservations import cash_state, owner_cash_flags
     from .reservation_person import reservation_person_fields
+    from .service_event_read import reservation_addons_payload
 
     detail = {
         "id": row.id,
@@ -2827,6 +2828,7 @@ def _event_reservation_detail(row, user=None):
         "reservation_type": row.reservation_type,
         "amount": row.amount,
         "price_name": row.price_name,
+        "addons": reservation_addons_payload(row),
         "canceled": row.canceled,
         "refunded_at": row.refunded_at,
         "created_at": row.created_at,
@@ -2870,8 +2872,20 @@ def _event_reservation_urls(row, user, event):
     return cancel_url(row.club, "event", row.id), None
 
 
+class EventAddonSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EventAddon
+        fields = [
+            "id",
+            "name",
+            "amount",
+            "position",
+        ]
+
+
 class EventPriceSerializer(serializers.ModelSerializer):
     included_names = serializers.SerializerMethodField()
+    addons = EventAddonSerializer(many=True, read_only=True)
 
     class Meta:
         model = EventPrice
@@ -2883,6 +2897,7 @@ class EventPriceSerializer(serializers.ModelSerializer):
             "for_visitors",
             "position",
             "included_names",
+            "addons",
         ]
 
     def get_included_names(self, price):
@@ -2937,7 +2952,9 @@ class MemberRecordSerializer(serializers.ModelSerializer):
         reservation = record.reservation
         if reservation is None:
             return None
-        return reservation.amount
+        from .service_event_read import reservation_base_amount
+
+        return reservation_base_amount(reservation)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3003,6 +3020,7 @@ class MemberRecordSerializer(serializers.ModelSerializer):
 
 class EventSerializer(serializers.ModelSerializer):
     prices = EventPriceSerializer(many=True, read_only=True)
+    addons = EventAddonSerializer(many=True, read_only=True)
     spots_taken = serializers.SerializerMethodField()
     spots_left = serializers.SerializerMethodField()
     my_reservation = serializers.SerializerMethodField()
@@ -3028,6 +3046,7 @@ class EventSerializer(serializers.ModelSerializer):
             "starts_at",
             "reservations_open_until",
             "prices",
+            "addons",
             "reservation_limit",
             "audience",
             "visitor_booking_confirm",
@@ -3221,7 +3240,9 @@ class EventSerializer(serializers.ModelSerializer):
         user = getattr(request, "user", None)
         allowed = False
         if user is not None and user.is_authenticated:
-            allowed = event.club.owner_id == user.id
+            from .manager_permissions import has_permission
+
+            allowed = has_permission(user, event.club, "events")
 
         self._can_manage_events = allowed
         return allowed

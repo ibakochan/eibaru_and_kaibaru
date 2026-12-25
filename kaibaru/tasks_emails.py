@@ -2417,6 +2417,7 @@ def send_event_reservation_start_email(self, start_token):
     reservation = (
         EventReservation.objects
         .select_related("club", "club__owner", "event")
+        .prefetch_related("addons")
         .filter(start_token=start_token)
         .exclude(status=EventReservation.Status.PAID)
         .first()
@@ -2432,6 +2433,11 @@ def send_event_reservation_start_email(self, start_token):
     price_text = "無料" if reservation.amount == 0 else f"¥{reservation.amount:,}"
     if reservation.price_name:
         price_text = f"{reservation.price_name} {price_text}"
+    from .service_event import event_addon_text
+
+    addon_text = event_addon_text(reservation)
+    if addon_text:
+        price_text = f"{price_text}\n追加：{addon_text}"
     link = (
         f"https://{club_public_host(club)}/"
         f"start_event_reservation/{start_token}/"
@@ -2458,6 +2464,9 @@ def send_event_reservation_start_email(self, start_token):
         price_text = "Free" if reservation.amount == 0 else f"¥{reservation.amount:,}"
         if reservation.price_name:
             price_text = f"{reservation.price_name} {price_text}"
+        addon_text = event_addon_text(reservation, english=True)
+        if addon_text:
+            price_text = f"{price_text}\nAdd-ons: {addon_text}"
         subject = f"[{club_name}] Finish your event booking"
         message = (
             f"Hi {reservation.full_name},\n\n"
@@ -2499,6 +2508,7 @@ def send_event_reservation_confirmation_email(self, reservation_id):
     reservation = (
         EventReservation.objects
         .select_related("club", "club__owner", "event")
+        .prefetch_related("addons")
         .filter(id=reservation_id)
         .first()
     )
@@ -2525,6 +2535,10 @@ def send_event_reservation_confirmation_email(self, reservation_id):
     club_name = club.title or club.subdomain or ("the club" if club_is_english(club) else "クラブ")
     is_free = reservation.amount == 0
     is_cash = reservation.payment_method == "cash" and not is_free
+    from .service_event import event_addon_text
+
+    addon_text = event_addon_text(reservation)
+    addon_line = f"追加：{addon_text}\n" if addon_text else ""
     if is_free:
         subject = f"【{club_name}】イベント予約確定のお知らせ"
         intro = (
@@ -2533,7 +2547,8 @@ def send_event_reservation_confirmation_email(self, reservation_id):
         )
         payment_section = (
             f"■ 料金\n"
-            f"{reservation.price_name + ' ' if reservation.price_name else ''}無料\n\n"
+            f"{reservation.price_name + ' ' if reservation.price_name else ''}無料\n"
+            f"{addon_line}\n"
         )
     elif is_cash:
         subject = f"【{club_name}】イベント予約確定のお知らせ"
@@ -2544,6 +2559,7 @@ def send_event_reservation_confirmation_email(self, reservation_id):
         payment_section = (
             f"■ お支払い\n"
             f"料金：{reservation.price_name + ' ' if reservation.price_name else ''}¥{reservation.amount:,}\n"
+            f"{addon_line}"
             f"お支払い方法：現地払い\n\n"
         )
     else:
@@ -2555,6 +2571,7 @@ def send_event_reservation_confirmation_email(self, reservation_id):
         payment_section = (
             f"■ お支払い\n"
             f"料金：{reservation.price_name + ' ' if reservation.price_name else ''}¥{reservation.amount:,}\n"
+            f"{addon_line}"
             f"お支払い方法：クレジットカード\n\n"
         )
 
@@ -2586,6 +2603,8 @@ def send_event_reservation_confirmation_email(self, reservation_id):
     if club_is_english(club):
         from .service_event import format_event_when as _format_event_when
 
+        addon_text = event_addon_text(reservation, english=True)
+        addon_line = f"Add-ons: {addon_text}\n" if addon_text else ""
         if is_free:
             subject = f"[{club_name}] Your event booking is confirmed"
             intro = (
@@ -2594,7 +2613,8 @@ def send_event_reservation_confirmation_email(self, reservation_id):
             )
             payment_section = (
                 f"Price\n"
-                f"{(reservation.price_name + ' ') if reservation.price_name else ''}Free\n\n"
+                f"{(reservation.price_name + ' ') if reservation.price_name else ''}Free\n"
+                f"{addon_line}\n"
             )
         elif is_cash:
             subject = f"[{club_name}] Your event booking is confirmed"
@@ -2605,6 +2625,7 @@ def send_event_reservation_confirmation_email(self, reservation_id):
             payment_section = (
                 f"Payment\n"
                 f"Price: {(reservation.price_name + ' ') if reservation.price_name else ''}¥{reservation.amount:,}\n"
+                f"{addon_line}"
                 f"Pay at the club\n\n"
             )
         else:
@@ -2616,6 +2637,7 @@ def send_event_reservation_confirmation_email(self, reservation_id):
             payment_section = (
                 f"Payment\n"
                 f"Price: {(reservation.price_name + ' ') if reservation.price_name else ''}¥{reservation.amount:,}\n"
+                f"{addon_line}"
                 f"Paid by card\n\n"
             )
         terms_section = ""

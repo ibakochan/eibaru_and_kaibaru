@@ -4,7 +4,13 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 
 from .models import Bracket, BracketEntry, EventPrice, EventReservation, MemberRecord, Tournament, TournamentMatch
-from .service_event_read import cached_related, load_related, paid_reservations
+from .service_event_read import (
+    cached_related,
+    load_related,
+    paid_reservations,
+    reservation_addons_payload,
+    reservation_base_amount,
+)
 from .service_member_record import (
     _is_owner,
     _sync_member_record,
@@ -30,7 +36,8 @@ def _person(reservation):
         "full_name": reservation.full_name,
         "member": reservation.member_id,
         "price_name": reservation.price_name,
-        "amount": reservation.amount,
+        "amount": reservation_base_amount(reservation),
+        "addons": reservation_addons_payload(reservation),
         **reservation_person_fields(reservation),
     }
 

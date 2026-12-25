@@ -117,6 +117,7 @@
         <dd>{{ person_name }}</dd>
         <dt>{% if english %}Price{% else %}料金{% endif %}</dt>
         <dd>
+          {% if price_name %}{{ price_name }} {% endif %}
           {% if is_free %}
             {% if english %}Free{% else %}無料{% endif %}
           {% else %}
@@ -124,6 +125,10 @@
             {% if is_cash %}{% if english %} (pay at the venue){% else %}（当日、会場でお支払い）{% endif %}{% endif %}
           {% endif %}
         </dd>
+        {% if addon_text %}
+          <dt>{% if english %}Add-ons{% else %}追加メニュー{% endif %}</dt>
+          <dd>{{ addon_text }}</dd>
+        {% endif %}
       </dl>
       {% if message %}
         <p class="message">{{ message }}</p>

@@ -14,6 +14,7 @@ from .models import (
     Test,
     TestResult,
 )
+from .service_event_read import reservation_addons_payload, reservation_base_amount
 
 
 def event_test(event):
@@ -439,7 +440,8 @@ def _person(reservation):
         "full_name": reservation.full_name,
         "member": reservation.member_id,
         "price_name": reservation.price_name,
-        "amount": reservation.amount,
+        "amount": reservation_base_amount(reservation),
+        "addons": reservation_addons_payload(reservation),
         **reservation_person_fields(reservation),
     }
 

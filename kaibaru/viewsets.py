@@ -2755,7 +2755,10 @@ class EventReservationViewSet(viewsets.ViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        serializer = EventSerializer(event, context={"request": request})
+        serializer = EventSerializer(
+            event,
+            context={"request": request, "include_event_boards": True},
+        )
         return Response({
             "guests": serializer.get_guests(event),
             "my_reservations": serializer.get_my_reservations(event),
@@ -5046,6 +5049,8 @@ class ClubViewSet(viewsets.ModelViewSet):
                 "events__prices",
                 "events__prices__divisions",
                 "events__prices__brackets",
+                "events__prices__addons",
+                "events__addons",
                 *event_lookups,
                 "slate_images",
                 Prefetch(
