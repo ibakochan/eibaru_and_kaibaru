@@ -3214,6 +3214,8 @@ class EventSerializer(serializers.ModelSerializer):
         placed_ids = placed_ids_for_event(event)
         cached = []
         for row in ordered:
+            if row.status != EventReservation.Status.PAID:
+                continue
             detail = _event_reservation_detail(row, user)
             cancel, restore = _event_reservation_urls(row, user, event)
             if row.id in placed_ids and cancel:
@@ -3268,6 +3270,8 @@ class EventSerializer(serializers.ModelSerializer):
         placed_ids = placed_ids_for_event(event)
         details = []
         for row in rows:
+            if row.status != EventReservation.Status.PAID:
+                continue
             detail = _event_reservation_detail(row, user)
             cancel, restore = _event_reservation_urls(row, user, event)
             placed = row.id in placed_ids
