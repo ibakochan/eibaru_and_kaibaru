@@ -319,3 +319,55 @@ class TodoChecklistAdmin(admin.ModelAdmin):
     search_fields = ("user__email", "user__username")
     raw_id_fields = ("user",)
     readonly_fields = ("created_at", "updated_at")
+
+
+from .models import MerchOrder, StockItem
+
+
+@admin.register(StockItem)
+class StockItemAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "club",
+        "name",
+        "quantity",
+        "quantity_for_sale",
+        "price",
+        "audience",
+        "payment_options",
+        "position",
+        "created_at",
+    )
+    list_filter = ("audience", "payment_options")
+    search_fields = ("name", "club__subdomain", "club__title", "category", "detail")
+    raw_id_fields = ("club",)
+    readonly_fields = ("created_at",)
+
+
+@admin.register(MerchOrder)
+class MerchOrderAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "club",
+        "item_name",
+        "quantity",
+        "amount",
+        "payment_method",
+        "status",
+        "stock_taken",
+        "canceled",
+        "paid_at",
+        "created_at",
+    )
+    list_filter = ("status", "payment_method", "canceled", "stock_taken", "buyer_kind")
+    search_fields = (
+        "item_name",
+        "full_name",
+        "email",
+        "club__subdomain",
+        "stripe_checkout_session_id",
+        "stripe_payment_intent_id",
+    )
+    raw_id_fields = ("item", "club", "member", "user")
+    readonly_fields = ("created_at",)
+    date_hierarchy = "created_at"
