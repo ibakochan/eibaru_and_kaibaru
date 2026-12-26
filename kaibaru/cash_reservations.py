@@ -194,7 +194,25 @@ def cash_month_is_closed(reservation, today=None):
     return (visit.year, visit.month) < (today.year, today.month)
 
 
+def cash_month_is_early(reservation, today=None):
+    """True while the visit's calendar month has not started.
+
+    Cash cannot be marked received before the lesson or event month.
+    """
+    today = today or timezone.localdate()
+    visit = cash_reservation_date(reservation)
+    return (today.year, today.month) < (visit.year, visit.month)
+
+
+def cash_paid_month_open(reservation, today=None):
+    """True only during the lesson or event's own calendar month."""
+    return not cash_month_is_closed(reservation, today) and not cash_month_is_early(
+        reservation, today
+    )
+
+
 CLOSED_MONTH_MESSAGE = "前の月の予約は受領済みにできません。"
+EARLY_MONTH_MESSAGE = "予約の月より前は受領済みにできません。"
 
 
 def _authenticated(user):
@@ -353,7 +371,7 @@ def owner_cash_flags(reservation, user, *, now=None):
         and not reservation.is_deleted
         and not getattr(reservation, "refunded_at", None)
     ):
-        if history and not cash_month_is_closed(reservation):
+        if history and cash_paid_month_open(reservation):
             if own_household:
                 flags["household_paid_blocked"] = True
             else:
@@ -387,7 +405,7 @@ def owner_cash_flags(reservation, user, *, now=None):
 
     flags["can_cancel"] = True
     if cash_date_is_past(reservation):
-        if not cash_month_is_closed(reservation):
+        if cash_paid_month_open(reservation):
             if own_household:
                 flags["household_paid_blocked"] = True
             else:
@@ -395,10 +413,11 @@ def owner_cash_flags(reservation, user, *, now=None):
         return flags
 
     flags["can_mark_no_show"] = has_started(reservation, now=now)
-    if own_household:
-        flags["household_paid_blocked"] = True
-    else:
-        flags["can_mark_paid"] = True
+    if cash_paid_month_open(reservation):
+        if own_household:
+            flags["household_paid_blocked"] = True
+        else:
+            flags["can_mark_paid"] = True
     return flags
 
 
@@ -449,6 +468,8 @@ def apply_cash_action(*, kind, reservation_id, action, user):
 
         if action == ACTION_PAID and cash_month_is_closed(reservation):
             raise CashReservationError(CLOSED_MONTH_MESSAGE)
+        if action == ACTION_PAID and cash_month_is_early(reservation):
+            raise CashReservationError(EARLY_MONTH_MESSAGE)
         # History corrections (undo paid / clear no-show / restore) must
         # work after the visit day. Cancel of an already-paid row is gated
         # below.
@@ -482,6 +503,8 @@ def apply_cash_action(*, kind, reservation_id, action, user):
                 )
             if cash_month_is_closed(reservation):
                 raise CashReservationError(CLOSED_MONTH_EDIT_MESSAGE)
+            if cash_month_is_early(reservation):
+                raise CashReservationError(EARLY_MONTH_MESSAGE)
             if not reservation.canceled:
                 raise CashReservationError(
                     "キャンセルされていない予約です。"
