@@ -13,7 +13,8 @@ from datetime import datetime, time, timedelta
 import stripe
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import ExtractMonth, ExtractYear
 from django.utils import timezone
 
 from .charge_amounts import normalize_paid_amount, persisted_charge_amount, platform_fee_kwargs
@@ -118,8 +119,62 @@ def staff_item(item):
         "audience_override": item.audience,
         "payment_override": item.payment_options,
         "for_sale": int(item.quantity_for_sale or 0) > 0 and item.price is not None,
+        "held": _held_quantity(item, timezone.now()),
     })
     return payload
+
+
+def _order_kind_q(kind):
+    if kind == "paid":
+        return Q(
+            status=MerchOrder.Status.PAID,
+            canceled=False,
+            refunded_at__isnull=True,
+        )
+    if kind == "closed":
+        return Q(canceled=True) | Q(refunded_at__isnull=False)
+    return None
+
+
+def merch_order_months(club, kind):
+    kind_q = _order_kind_q(kind)
+    if kind_q is None:
+        raise MerchError("注文の種類を指定してください。")
+    rows = (
+        MerchOrder.objects.filter(club=club, is_deleted=False)
+        .filter(kind_q)
+        .annotate(year=ExtractYear("created_at"), month=ExtractMonth("created_at"))
+        .values("year", "month")
+        .annotate(count=Count("id"))
+        .order_by("-year", "-month")
+    )
+    return {
+        "months": [
+            {"year": row["year"], "month": row["month"], "count": row["count"]}
+            for row in rows
+            if row["year"] and row["month"]
+        ]
+    }
+
+
+def merch_orders_month(club, kind, year, month):
+    kind_q = _order_kind_q(kind)
+    if kind_q is None:
+        raise MerchError("注文の種類を指定してください。")
+    try:
+        year = int(year)
+        month = int(month)
+    except (TypeError, ValueError):
+        raise MerchError("月を指定してください。")
+    if month < 1 or month > 12:
+        raise MerchError("月を指定してください。")
+    orders = (
+        MerchOrder.objects.filter(club=club, is_deleted=False)
+        .filter(kind_q)
+        .filter(created_at__year=year, created_at__month=month)
+        .order_by("-created_at", "-id")
+    )
+    return {"orders": [_order_payload(order) for order in orders]}
 
 
 def _buyer_member(user, club):

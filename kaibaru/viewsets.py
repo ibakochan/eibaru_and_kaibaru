@@ -5476,7 +5476,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/stock",
     )
     def stock(self, request, subdomain=None):
-        from .models import MerchOrder, StockItem
+        from .models import StockItem
         from .service_merch import MerchError, clean_item_fields, staff_item
 
         club, error = _staff_club(request, subdomain, "stock")
@@ -5484,16 +5484,12 @@ class ClubViewSet(viewsets.ModelViewSet):
             return error
         if request.method == "GET":
             items = StockItem.objects.filter(club=club)
-            orders = MerchOrder.objects.filter(club=club, is_deleted=False).order_by("-created_at", "-id")[:80]
-            from .service_merch import _order_payload
-
             return Response({
                 "show_merch": club.show_merch,
                 "merch_audience": club.merch_audience,
                 "merch_payment_options": club.merch_payment_options,
                 "stripe_connected": bool(club.stripe_account_id),
                 "items": [staff_item(item) for item in items],
-                "orders": [_order_payload(order) for order in orders],
             })
         if request.data.get("settings"):
             audience = request.data.get("merch_audience") or "both"
@@ -5540,6 +5536,45 @@ class ClubViewSet(viewsets.ModelViewSet):
         except MerchError as exc:
             return Response({"detail": exc.message}, status=exc.status)
         return Response(staff_item(item))
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/stock/orders/months",
+    )
+    def stock_order_months(self, request, subdomain=None):
+        from .service_merch import MerchError, merch_order_months
+
+        club, error = _staff_club(request, subdomain, "stock")
+        if error:
+            return error
+        try:
+            payload = merch_order_months(club, request.query_params.get("kind") or "")
+        except MerchError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(payload)
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/stock/orders",
+    )
+    def stock_orders(self, request, subdomain=None):
+        from .service_merch import MerchError, merch_orders_month
+
+        club, error = _staff_club(request, subdomain, "stock")
+        if error:
+            return error
+        try:
+            payload = merch_orders_month(
+                club,
+                request.query_params.get("kind") or "",
+                request.query_params.get("year"),
+                request.query_params.get("month"),
+            )
+        except MerchError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(payload)
 
     @action(
         detail=False,
