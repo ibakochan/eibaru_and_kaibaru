@@ -190,6 +190,8 @@ def _return_origin(club, origin):
 def place_order(*, club, item_id, quantity, method, user, full_name, email, origin):
     if not club.show_merch:
         raise MerchError("いまは物販を受け付けていません。")
+    if user and getattr(user, "is_authenticated", False) and club.owner_id == user.id:
+        raise MerchError("クラブのオーナーは自分の在庫から購入できません。", 403)
     try:
         quantity = int(quantity)
     except (TypeError, ValueError):
@@ -207,8 +209,9 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
         if item is None or item.price is None or item.quantity_for_sale <= 0:
             raise MerchError("この商品は販売していません。", 404)
         if not _audience_ok(item, member):
-            who = "会員" if effective_audience(item) == "members" else "会員以外"
-            raise MerchError(f"この商品は{who}だけが購入できます。")
+            if effective_audience(item) == "members":
+                raise MerchError("この商品は会員だけが購入できます。")
+            raise MerchError("この商品は会員以外だけが購入できます。")
         if not _payment_ok(item, method):
             raise MerchError("この支払い方法は選べません。")
         if available_for_sale(item, now) < quantity:

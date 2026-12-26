@@ -4619,9 +4619,9 @@ def _save_stock_item(club, request, item):
         name = str(name)
     name = name.strip()
     if not name:
-        raise MerchError("名前を入力してください。")
+        raise MerchError("商品名を入力してください。")
     if len(name) > 120:
-        raise MerchError("名前は120文字以内にしてください。")
+        raise MerchError("商品名は120文字以内にしてください。")
     description = str(request.data.get("description") or "").strip()
     category = str(request.data.get("category") or "").strip()[:40]
     detail = str(request.data.get("detail") or "").strip()[:80]
