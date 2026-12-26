@@ -178,6 +178,7 @@ def my_merch_orders(club, user, now=None):
     now = now or timezone.now()
     orders = (
         MerchOrder.objects.filter(club=club, user=user, is_deleted=False)
+        .filter(Q(canceled=False) | Q(refunded_at__isnull=False))
         .order_by("-created_at", "-id")
     )
     return {
