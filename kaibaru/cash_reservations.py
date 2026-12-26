@@ -15,6 +15,7 @@ tracked separately:
 from datetime import datetime, time, timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .models import EventReservation, Reservation
@@ -208,6 +209,26 @@ def cash_paid_month_open(reservation, today=None):
     """True only during the lesson or event's own calendar month."""
     return not cash_month_is_closed(reservation, today) and not cash_month_is_early(
         reservation, today
+    )
+
+
+def lesson_staff_reservation_q(today=None):
+    """Today and later, plus unpaid cash from earlier days of this month.
+
+    Staff can still mark those cash bookings received or canceled until
+    the month ends, so they stay on the lesson list until then.
+    """
+    today = today or timezone.localdate()
+    month_start = today.replace(day=1)
+    return Q(reservation_date__gte=today) | Q(
+        reservation_date__gte=month_start,
+        reservation_date__lt=today,
+        payment_method=CASH,
+        amount__gt=0,
+        canceled=False,
+        no_show=False,
+        paid_at__isnull=True,
+        refunded_at__isnull=True,
     )
 
 

@@ -2471,9 +2471,9 @@ class ReservationViewSet(viewsets.ReadOnlyModelViewSet):
     # =========================================================
     # CLUB RESERVATIONS
     #
-    # Owner only.
+    # Owner, instructor, or manager.
     #
-    # Includes recent history + future reservations.
+    # Today and later, plus unpaid cash from earlier days of this month.
     #
     # GET:
     # /api/reservations/club/<club_id>/
@@ -2532,12 +2532,12 @@ class ReservationViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        from .cash_reservations import lesson_staff_reservation_q
+
         qs = (
             self.get_base_queryset()
-            .filter(
-                club=club,
-                reservation_date__gte=timezone.localdate(),
-            )
+            .filter(club=club)
+            .filter(lesson_staff_reservation_q())
         )
 
         serializer = self.get_serializer(
@@ -2613,12 +2613,12 @@ class ReservationViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        from .cash_reservations import lesson_staff_reservation_q
+
         qs = (
             self.get_base_queryset()
-            .filter(
-                club=club,
-                reservation_date__gte=timezone.localdate(),
-            )
+            .filter(club=club)
+            .filter(lesson_staff_reservation_q())
         )
 
         serializer = self.get_serializer(
