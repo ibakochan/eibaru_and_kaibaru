@@ -357,6 +357,7 @@ def owner_cash_flags(reservation, user, *, now=None):
         "can_cancel": False,
         "can_restore_paid": False,
         "household_paid_blocked": False,
+        "paid_month_early": False,
     }
 
     history = _history_editor(reservation, user)
@@ -418,6 +419,8 @@ def owner_cash_flags(reservation, user, *, now=None):
             flags["household_paid_blocked"] = True
         else:
             flags["can_mark_paid"] = True
+    elif cash_month_is_early(reservation) and not own_household:
+        flags["paid_month_early"] = True
     return flags
 
 
