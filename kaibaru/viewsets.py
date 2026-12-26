@@ -5601,6 +5601,23 @@ class ClubViewSet(viewsets.ModelViewSet):
     @action(
         detail=False,
         methods=["get"],
+        url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/merch/mine",
+    )
+    def merch_mine(self, request, subdomain=None):
+        from .service_merch import MerchError, my_merch_orders
+
+        club = Club.objects.filter(is_deleted=False, subdomain=subdomain).first()
+        if club is None:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            payload = my_merch_orders(club, request.user)
+        except MerchError as exc:
+            return Response({"detail": exc.message}, status=exc.status)
+        return Response(payload)
+
+    @action(
+        detail=False,
+        methods=["get"],
         url_path=r"by-subdomain/(?P<subdomain>[^/.]+)/saved-card",
     )
     def saved_card(self, request, subdomain=None):

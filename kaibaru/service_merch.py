@@ -157,6 +157,45 @@ def merch_order_months(club, kind):
     }
 
 
+def _buyer_order_state(order, now):
+    if order.refunded_at:
+        return "refunded"
+    if order.canceled:
+        return "canceled"
+    if order.status == MerchOrder.Status.UNPAID:
+        cutoff = now - timedelta(minutes=HOLD_MINUTES)
+        if order.created_at and order.created_at >= cutoff:
+            return "holding"
+        return "unpaid"
+    if order.payment_method == "cash" and order.paid_at is None and order.amount > 0:
+        return "cash"
+    return "paid"
+
+
+def my_merch_orders(club, user, now=None):
+    if not user or not getattr(user, "is_authenticated", False):
+        raise MerchError("ログインしてください。", 401)
+    now = now or timezone.now()
+    orders = (
+        MerchOrder.objects.filter(club=club, user=user, is_deleted=False)
+        .order_by("-created_at", "-id")
+    )
+    return {
+        "orders": [
+            {
+                "id": order.id,
+                "item_name": order.item_name,
+                "quantity": order.quantity,
+                "amount": order.amount,
+                "payment_method": order.payment_method,
+                "created_at": order.created_at.isoformat() if order.created_at else None,
+                "state": _buyer_order_state(order, now),
+            }
+            for order in orders
+        ]
+    }
+
+
 def merch_orders_month(club, kind, year, month):
     kind_q = _order_kind_q(kind)
     if kind_q is None:
