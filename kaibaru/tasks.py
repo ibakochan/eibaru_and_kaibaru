@@ -417,13 +417,6 @@ def reconcile_stripe_subscriptions():
     stripe.api_key = settings.STRIPE_SECRET_KEY
 
     try:
-        from .service_merch import reconcile_open_merch_orders
-
-        reconcile_open_merch_orders()
-    except Exception:
-        logger.exception("[CASH RESERVATION] Automatic received mark failed")
-
-    try:
         apply_previous_month_cash_platform_fees(today)
     except Exception:
         logger.exception(
@@ -859,6 +852,7 @@ def reconcile_member_reservation_payments():
         )
 
         from .service_event import EventReservationPaymentReconciler
+        from .service_merch import reconcile_open_merch_orders
         from .service_service_reservation import (
             ServiceReservationPaymentReconciler,
         )
@@ -871,20 +865,23 @@ def reconcile_member_reservation_payments():
             ServiceReservationPaymentReconciler
             .reconcile_old_unpaid_reservations()
         )
+        merch_result = reconcile_open_merch_orders()
 
         logger.info(
             "[MEMBER RESERVATION TASK] "
             "Finished payment reconciliation result=%s event_result=%s "
-            "service_result=%s",
+            "service_result=%s merch_result=%s",
             result,
             event_result,
             service_result,
+            merch_result,
         )
 
         return {
             "reservations": result,
             "events": event_result,
             "services": service_result,
+            "merch": merch_result,
         }
 
     except Exception:
