@@ -358,6 +358,7 @@ class MerchOrderAdmin(admin.ModelAdmin):
         "stock_taken",
         "canceled",
         "paid_at",
+        "confirmation_email_sent",
         "created_at",
     )
     list_filter = ("status", "payment_method", "canceled", "stock_taken", "buyer_kind")

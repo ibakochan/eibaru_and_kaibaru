@@ -193,6 +193,7 @@ def my_merch_orders(club, user, now=None):
         "orders": [
             {
                 "id": order.id,
+                "item_id": order.item_id,
                 "item_name": order.item_name,
                 "quantity": order.quantity,
                 "amount": order.amount,
@@ -349,6 +350,7 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
                 order.paid_at = now
                 order.payment_method = "cash"
             order.save()
+            _queue_merch_confirmation(order.id)
             return {"order": _order_payload(order, user), "paid": True}
 
     charged = _charge_saved_card(order)
@@ -466,7 +468,17 @@ def _mark_stripe_paid(order_id, payment_intent_id, session_id):
 
     order.refresh_from_db()
     persist_reservation_net(order)
+    _queue_merch_confirmation(order.id)
     return order
+
+
+def _queue_merch_confirmation(order_id):
+    from .tasks_emails import send_merch_order_confirmation_email
+
+    def send(order_id=order_id):
+        send_merch_order_confirmation_email.delay(order_id)
+
+    transaction.on_commit(send)
 
 
 def complete_paid_merch_checkout(*, order_id, session_id, payment_intent_id):

@@ -5601,7 +5601,8 @@ class ClubViewSet(viewsets.ModelViewSet):
         if club is None:
             return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
         items = []
-        if club.show_merch:
+        staff_preview = has_permission(request.user, club, "site")
+        if club.show_merch or staff_preview:
             items = [
                 row for row in (
                     public_item(item) for item in StockItem.objects.filter(club=club)

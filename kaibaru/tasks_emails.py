@@ -3171,3 +3171,130 @@ def send_service_reservation_confirmation_email(self, reservation_id):
         reservation.email,
     )
 
+
+@shared_task(
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=30,
+    retry_kwargs={"max_retries": 5},
+)
+def send_merch_order_confirmation_email(self, order_id):
+    from .models import MerchOrder
+
+    order = (
+        MerchOrder.objects
+        .select_related("club", "club__owner")
+        .filter(id=order_id, is_deleted=False)
+        .first()
+    )
+    if not order or order.canceled or order.refunded_at:
+        return
+    if order.status != MerchOrder.Status.PAID:
+        return
+    if not order.email:
+        logger.warning("[EMAIL] Merch order=%s has no email.", order.id)
+        return
+
+    with transaction.atomic():
+        locked = MerchOrder.objects.select_for_update().get(id=order.id)
+        if locked.confirmation_email_sent:
+            return
+        locked.confirmation_email_sent = True
+        locked.save(update_fields=["confirmation_email_sent"])
+
+    club = order.club
+    english = club_is_english(club)
+    club_name = club.title or club.subdomain or ("the club" if english else "クラブ")
+    buyer = order.full_name or order.email
+    is_free = order.amount == 0
+    is_cash = order.payment_method == "cash" and not is_free
+    amount_text = "無料" if is_free else f"¥{order.amount:,}"
+
+    if english:
+        amount_text = "Free" if is_free else f"¥{order.amount:,}"
+        if is_free:
+            subject = f"[{club_name}] Your order is confirmed"
+            intro = (
+                f"Thanks for ordering from {club_name}.\n"
+                f"This item is free, so the order is already confirmed.\n\n"
+            )
+            pay_line = "Payment: Free"
+        elif is_cash:
+            subject = f"[{club_name}] We're holding your order"
+            intro = (
+                f"Thanks for ordering from {club_name}.\n"
+                f"The item is on hold for you. Please pay when you pick it up. "
+                f"The purchase is complete only after that payment.\n\n"
+            )
+            pay_line = "Payment: Pay at the club"
+        else:
+            subject = f"[{club_name}] Payment received for your order"
+            intro = (
+                f"Thanks for shopping at {club_name}.\n"
+                f"Your card payment went through, and the order is confirmed.\n\n"
+            )
+            pay_line = "Payment: Card"
+        message = (
+            f"Hi {buyer},\n\n"
+            f"{intro}"
+            f"Order details\n"
+            f"Item: {order.item_name}\n"
+            f"Quantity: {order.quantity}\n"
+            f"Amount: {amount_text}\n"
+            f"{pay_line}\n"
+            f"Order number: {order.id}\n\n"
+            f"Please collect the item at the club.\n\n"
+            f"There is no cancel button for shop orders. If you need a change, "
+            f"a cancellation, or a refund, contact the club owner or a manager.\n\n"
+            f"{club_name}"
+        )
+    else:
+        if is_free:
+            subject = f"【{club_name}】ご注文確定のお知らせ"
+            intro = (
+                f"{club_name}でのご注文ありがとうございます。\n"
+                f"無料の商品です。ご注文は確定しています。\n\n"
+            )
+            pay_line = "お支払い方法：無料"
+        elif is_cash:
+            subject = f"【{club_name}】ご注文受付のお知らせ"
+            intro = (
+                f"{club_name}でのご注文ありがとうございます。\n"
+                f"商品をお取り置きしています。お支払いはクラブでお願いします。"
+                f"お支払いが済むまで、購入は完了していません。\n\n"
+            )
+            pay_line = "お支払い方法：現地払い"
+        else:
+            subject = f"【{club_name}】ご購入・お支払い完了のお知らせ"
+            intro = (
+                f"{club_name}でのご購入ありがとうございます。\n"
+                f"カードでのお支払いが完了しました。\n\n"
+            )
+            pay_line = "お支払い方法：クレジットカード"
+        message = (
+            f"{buyer} 様\n\n"
+            f"{intro}"
+            f"■ ご注文内容\n"
+            f"商品：{order.item_name}\n"
+            f"数量：{order.quantity}\n"
+            f"金額：{amount_text}\n"
+            f"{pay_line}\n"
+            f"注文番号：{order.id}\n\n"
+            f"商品はクラブでお受け取りください。\n\n"
+            f"キャンセルや返金が必要な場合は、購入者ご自身では手続きできません。"
+            f"クラブのオーナーまたは管理人へご連絡ください。\n\n"
+            f"{club_name}"
+        )
+
+    _send_event_email(
+        club=club,
+        recipient=order.email,
+        subject=subject,
+        message=message,
+    )
+    logger.info(
+        "[EMAIL] Merch confirmation sent order=%s recipient=%s",
+        order.id,
+        order.email,
+    )
+

@@ -3603,6 +3603,7 @@ class MerchOrder(models.Model):
     refunded_at = models.DateTimeField(null=True, blank=True)
     refund_started_at = models.DateTimeField(null=True, blank=True)
     stripe_refund_id = models.CharField(max_length=255, blank=True, default="")
+    confirmation_email_sent = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
