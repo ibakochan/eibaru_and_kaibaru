@@ -51,7 +51,11 @@ def effective_payment(item):
     return option
 
 
-def clean_item_fields(*, quantity, quantity_for_sale, price, audience, payment_options):
+def effective_visitor_auth(item):
+    return item.visitor_auth or item.club.merch_visitor_auth or "guest"
+
+
+def clean_item_fields(*, quantity, quantity_for_sale, price, audience, payment_options, visitor_auth=""):
     if quantity < 0 or quantity_for_sale < 0:
         raise MerchError("数量は0以上にしてください。")
     if quantity_for_sale > quantity:
@@ -60,6 +64,8 @@ def clean_item_fields(*, quantity, quantity_for_sale, price, audience, payment_o
         raise MerchError("販売対象の設定が正しくありません。")
     if payment_options not in ("", "stripe", "cash", "both"):
         raise MerchError("支払い方法の設定が正しくありません。")
+    if visitor_auth not in ("", "guest", "login_required"):
+        raise MerchError("ログインの設定が正しくありません。")
     if quantity_for_sale == 0:
         return price if price not in ("", None) else None
     if price in ("", None):
@@ -107,6 +113,7 @@ def public_item(item, now=None):
         "available": available_for_sale(item, now) if listed else 0,
         "audience": effective_audience(item),
         "payment_options": effective_payment(item),
+        "visitor_auth": effective_visitor_auth(item),
         "for_sale": listed,
     }
 
@@ -118,6 +125,7 @@ def staff_item(item):
         "quantity_for_sale": item.quantity_for_sale,
         "audience_override": item.audience,
         "payment_override": item.payment_options,
+        "visitor_auth_override": item.visitor_auth,
         "for_sale": int(item.quantity_for_sale or 0) > 0 and item.price is not None,
         "held": _held_quantity(item, timezone.now()),
     })
@@ -307,6 +315,12 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
             if effective_audience(item) == "members":
                 raise MerchError("この商品は会員だけが購入できます。")
             raise MerchError("この商品は会員以外だけが購入できます。")
+        if (
+            member is None
+            and effective_visitor_auth(item) == "login_required"
+            and not (user and getattr(user, "is_authenticated", False))
+        ):
+            raise MerchError("この商品の購入には、Kaibaruアカウントへのログインが必要です。")
         if not _payment_ok(item, method):
             raise MerchError("この支払い方法は選べません。")
         if available_for_sale(item, now) < quantity:

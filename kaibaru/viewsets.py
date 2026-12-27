@@ -4634,12 +4634,14 @@ def _save_stock_item(club, request, item):
     price = None if raw_price in (None, "") else raw_price
     audience = str(request.data.get("audience") or "").strip()
     payment = str(request.data.get("payment_options") or "").strip()
+    visitor_auth = str(request.data.get("visitor_auth") or "").strip()
     price = clean_item_fields(
         quantity=quantity,
         quantity_for_sale=quantity_for_sale,
         price=price,
         audience=audience,
         payment_options=payment,
+        visitor_auth=visitor_auth,
     )
     if item is None:
         item = StockItem(club=club)
@@ -4652,6 +4654,7 @@ def _save_stock_item(club, request, item):
     item.price = price
     item.audience = audience
     item.payment_options = payment
+    item.visitor_auth = visitor_auth
     picture = request.FILES.get("picture")
     if picture:
         item.picture = picture
@@ -5488,24 +5491,32 @@ class ClubViewSet(viewsets.ModelViewSet):
                 "show_merch": club.show_merch,
                 "merch_audience": club.merch_audience,
                 "merch_payment_options": club.merch_payment_options,
+                "merch_visitor_auth": club.merch_visitor_auth or "guest",
                 "stripe_connected": bool(club.stripe_account_id),
                 "items": [staff_item(item) for item in items],
             })
         if request.data.get("settings"):
             audience = request.data.get("merch_audience") or "both"
             payment = request.data.get("merch_payment_options") or "stripe"
-            if audience not in ("both", "members", "visitors") or payment not in ("stripe", "cash", "both"):
+            visitor_auth = request.data.get("merch_visitor_auth") or "guest"
+            if (
+                audience not in ("both", "members", "visitors")
+                or payment not in ("stripe", "cash", "both")
+                or visitor_auth not in ("guest", "login_required")
+            ):
                 return Response({"detail": "設定が正しくありません。"}, status=status.HTTP_400_BAD_REQUEST)
             if not club.stripe_account_id and payment != "cash":
                 payment = "cash"
             club.show_merch = _form_flag(request.data.get("show_merch"))
             club.merch_audience = audience
             club.merch_payment_options = payment
-            club.save(update_fields=["show_merch", "merch_audience", "merch_payment_options"])
+            club.merch_visitor_auth = visitor_auth
+            club.save(update_fields=["show_merch", "merch_audience", "merch_payment_options", "merch_visitor_auth"])
             return Response({
                 "show_merch": club.show_merch,
                 "merch_audience": club.merch_audience,
                 "merch_payment_options": club.merch_payment_options,
+                "merch_visitor_auth": club.merch_visitor_auth,
             })
         try:
             item = _save_stock_item(club, request, None)

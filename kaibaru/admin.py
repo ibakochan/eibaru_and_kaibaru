@@ -335,10 +335,11 @@ class StockItemAdmin(admin.ModelAdmin):
         "price",
         "audience",
         "payment_options",
+        "visitor_auth",
         "position",
         "created_at",
     )
-    list_filter = ("audience", "payment_options")
+    list_filter = ("audience", "payment_options", "visitor_auth")
     search_fields = ("name", "club__subdomain", "club__title", "category", "detail")
     raw_id_fields = ("club",)
     readonly_fields = ("created_at",)

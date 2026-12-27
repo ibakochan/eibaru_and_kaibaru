@@ -3556,6 +3556,7 @@ class ClubSerializer(serializers.ModelSerializer):
             "show_merch",
             "merch_audience",
             "merch_payment_options",
+            "merch_visitor_auth",
             "attendance_qr_enabled",
             "attendance_qr_minutes_before",
             "attendance_qr_minutes_after",

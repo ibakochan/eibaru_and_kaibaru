@@ -402,6 +402,12 @@ class Club(models.Model):
         default="stripe",
         help_text="How merch may be paid. An item can override this.",
     )
+    merch_visitor_auth = models.CharField(
+        max_length=20,
+        choices=[("guest", "Guest OK"), ("login_required", "Login required")],
+        default="guest",
+        help_text="Whether non-members may buy merch as guests, or must log in first. An item can override this.",
+    )
 
     last_reset = models.DateField(null=True, blank=True)
 
@@ -3530,6 +3536,12 @@ class StockItem(models.Model):
     price = models.PositiveIntegerField(null=True, blank=True)
     audience = models.CharField(max_length=10, blank=True, default="")
     payment_options = models.CharField(max_length=10, blank=True, default="")
+    visitor_auth = models.CharField(
+        max_length=20,
+        blank=True,
+        default="",
+        help_text="Whether a non-member must log in to buy this item. Empty follows the club.",
+    )
     position = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
