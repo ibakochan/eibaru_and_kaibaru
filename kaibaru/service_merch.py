@@ -338,7 +338,11 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
             unit_price=unit,
             amount=amount,
             full_name=(full_name or (member.full_name if member else "") or "")[:200],
-            email=(email or (getattr(user, "email", "") if user and user.is_authenticated else "") or ""),
+            email=(
+                (getattr(user, "email", "") or "")
+                if user and user.is_authenticated
+                else (email or "")
+            ),
             buyer_kind="member" if member else "visitor",
             payment_method="cash" if amount == 0 else method,
             status=MerchOrder.Status.UNPAID,
