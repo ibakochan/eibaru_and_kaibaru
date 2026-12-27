@@ -138,6 +138,16 @@ def _order_kind_q(kind):
             status=MerchOrder.Status.PAID,
             canceled=False,
             refunded_at__isnull=True,
+            paid_at__isnull=False,
+        )
+    if kind == "unpaid":
+        return Q(
+            status=MerchOrder.Status.PAID,
+            payment_method="cash",
+            amount__gt=0,
+            canceled=False,
+            refunded_at__isnull=True,
+            paid_at__isnull=True,
         )
     if kind == "closed":
         return Q(canceled=True) | Q(refunded_at__isnull=False)
