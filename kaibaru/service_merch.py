@@ -197,7 +197,7 @@ def my_merch_orders(club, user, now=None):
     }
 
 
-def merch_orders_month(club, kind, year, month):
+def merch_orders_month(club, kind, year, month, user=None):
     kind_q = _order_kind_q(kind)
     if kind_q is None:
         raise MerchError("注文の種類を指定してください。")
@@ -214,7 +214,7 @@ def merch_orders_month(club, kind, year, month):
         .filter(created_at__year=year, created_at__month=month)
         .order_by("-created_at", "-id")
     )
-    return {"orders": [_order_payload(order) for order in orders]}
+    return {"orders": [_order_payload(order, user) for order in orders]}
 
 
 def _buyer_member(user, club):
@@ -335,7 +335,7 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
                 order.paid_at = now
                 order.payment_method = "cash"
             order.save()
-            return {"order": _order_payload(order), "paid": True}
+            return {"order": _order_payload(order, user), "paid": True}
 
     charged = _charge_saved_card(order)
     if charged:
@@ -345,7 +345,7 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
     except Exception:
         cancel_open_order(order.id)
         raise MerchError("カード決済を開始できませんでした。")
-    return {"order": _order_payload(order), "checkout_url": session.url, "paid": False}
+    return {"order": _order_payload(order, user), "checkout_url": session.url, "paid": False}
 
 
 def _charge_saved_card(order):
@@ -376,7 +376,7 @@ def _charge_saved_card(order):
         return None
     _mark_stripe_paid(order.id, intent.id, "")
     order.refresh_from_db()
-    return {"order": _order_payload(order), "paid": True}
+    return {"order": _order_payload(order, order.user), "paid": True}
 
 
 def _start_checkout(order, origin):
@@ -524,7 +524,7 @@ def receive_cash_order(*, order_id, user):
             order.paid_at = timezone.now()
             order.status = MerchOrder.Status.PAID
             order.save(update_fields=["paid_at", "status"])
-    return _order_payload(order)
+    return _order_payload(order, user)
 
 
 def mark_cash_merch_paid(now=None):
@@ -571,7 +571,7 @@ def void_cash_order(*, order_id, user):
         order.canceled = True
         order.paid_at = None
         order.save(update_fields=["canceled", "paid_at", "stock_taken"])
-    return _order_payload(order)
+    return _order_payload(order, user)
 
 
 def refund_merch_order(*, order_id, user):
@@ -585,8 +585,10 @@ def refund_merch_order(*, order_id, user):
         if order is None:
             raise MerchError("注文が見つかりません。", 404)
         _assert_staff(order, user)
+        if order.club.owner_id != getattr(user, "id", None):
+            raise MerchError("許可なし", 403)
         if order.refunded_at:
-            return _order_payload(order)
+            return _order_payload(order, user)
         if (
             order.payment_method != "stripe"
             or order.status != MerchOrder.Status.PAID
@@ -620,7 +622,7 @@ def refund_merch_order(*, order_id, user):
             order.canceled = True
             order.save(update_fields=["refunded_at", "stripe_refund_id", "canceled", "stock_taken"])
     order.refresh_from_db()
-    return _order_payload(order)
+    return _order_payload(order, user)
 
 
 def _assert_staff(order, user):
@@ -633,7 +635,8 @@ def _assert_staff(order, user):
     raise MerchError("許可なし", 403)
 
 
-def _order_payload(order):
+def _order_payload(order, user=None):
+    is_owner = bool(user and getattr(user, "id", None) == order.club.owner_id)
     return {
         "id": order.id,
         "item_id": order.item_id,
@@ -648,7 +651,8 @@ def _order_payload(order):
         "refunded_at": order.refunded_at.isoformat() if order.refunded_at else None,
         "created_at": order.created_at.isoformat() if order.created_at else None,
         "can_refund": (
-            order.payment_method == "stripe"
+            is_owner
+            and order.payment_method == "stripe"
             and order.status == MerchOrder.Status.PAID
             and not order.refunded_at
             and not order.canceled

@@ -5571,6 +5571,7 @@ class ClubViewSet(viewsets.ModelViewSet):
                 request.query_params.get("kind") or "",
                 request.query_params.get("year"),
                 request.query_params.get("month"),
+                user=request.user,
             )
         except MerchError as exc:
             return Response({"detail": exc.message}, status=exc.status)
