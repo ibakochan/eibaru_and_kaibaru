@@ -25,6 +25,7 @@ from .club_media import (
     catalog_picture_block_message,
     media_image_limit,
     slate_image_limit_message,
+    VIDEO_CACHE_CONTROL,
     VIDEO_MAX_BYTES,
     VIDEO_SECTION_MESSAGE,
     VIDEO_SIZE_MESSAGE,
@@ -7772,7 +7773,9 @@ class ClubViewSet(viewsets.ModelViewSet):
         name = club_video_upload_to(ClubVideo(club=club), f"video{extension}")
         # Cloud storage only accepts the upload from the page that asked for it.
         origin = request.headers.get("Origin") or f"https://{request.get_host()}"
-        upload_url = default_storage.bucket.blob(name).create_resumable_upload_session(
+        blob = default_storage.bucket.blob(name)
+        blob.cache_control = VIDEO_CACHE_CONTROL
+        upload_url = blob.create_resumable_upload_session(
             content_type=content_type,
             size=size,
             origin=origin,

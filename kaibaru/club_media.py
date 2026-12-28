@@ -12,6 +12,8 @@ VIDEO_CONTENT_TYPES = {"video/mp4", "video/webm"}
 # the finished file back to the club that asked for the upload.
 VIDEO_UPLOAD_SALT = "club-video-upload"
 VIDEO_UPLOAD_MAX_AGE = 7 * 24 * 60 * 60
+# Each upload gets a new file name, so browsers may keep a copy for a year.
+VIDEO_CACHE_CONTROL = "public, max-age=31536000, immutable"
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"}
 
 def media_image_limit(club):
