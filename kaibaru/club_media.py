@@ -6,8 +6,12 @@ SLATE_IMAGE_LIMIT = FREE_IMAGE_LIMIT
 CATALOG_IMAGE_LIMIT = FREE_IMAGE_LIMIT
 NEWS_KEEP = 20
 IMAGE_MAX_BYTES = 5 * 1024 * 1024
-VIDEO_MAX_BYTES = 20 * 1024 * 1024
+VIDEO_MAX_BYTES = 1024 * 1024 * 1024
 VIDEO_CONTENT_TYPES = {"video/mp4", "video/webm"}
+# The browser sends the video straight to cloud storage. The signed token ties
+# the finished file back to the club that asked for the upload.
+VIDEO_UPLOAD_SALT = "club-video-upload"
+VIDEO_UPLOAD_MAX_AGE = 7 * 24 * 60 * 60
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"}
 
 def media_image_limit(club):
@@ -29,8 +33,22 @@ IMAGE_LIMIT_MESSAGE = slate_image_limit_message(FREE_IMAGE_LIMIT)
 CATALOG_IMAGE_LIMIT_MESSAGE = catalog_image_limit_message(FREE_IMAGE_LIMIT)
 IMAGE_SIZE_MESSAGE = "画像は5MBまでです。"
 VIDEO_SECTION_MESSAGE = "動画セクションは1つまでです。"
-VIDEO_SIZE_MESSAGE = "動画は20MBまでです。"
+VIDEO_SIZE_MESSAGE = "動画は1GBまでです。"
 VIDEO_TYPE_MESSAGE = "動画は mp4 か webm にしてください。"
+VIDEO_UPLOAD_FAILED_MESSAGE = "動画をアップロードできませんでした。"
+
+
+def video_content_type(content_type, filename):
+    """The stored content type for an accepted video, or None."""
+    content_type = str(content_type or "").split(";")[0].strip().lower()
+    if content_type in VIDEO_CONTENT_TYPES:
+        return content_type
+    filename = str(filename or "").lower()
+    if filename.endswith(".mp4"):
+        return "video/mp4"
+    if filename.endswith(".webm"):
+        return "video/webm"
+    return None
 
 
 def catalog_picture_count(club_id):

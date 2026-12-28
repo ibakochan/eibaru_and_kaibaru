@@ -25,14 +25,20 @@ from .club_media import (
     catalog_picture_block_message,
     media_image_limit,
     slate_image_limit_message,
-    VIDEO_CONTENT_TYPES,
     VIDEO_MAX_BYTES,
     VIDEO_SECTION_MESSAGE,
     VIDEO_SIZE_MESSAGE,
     VIDEO_TYPE_MESSAGE,
+    VIDEO_UPLOAD_FAILED_MESSAGE,
+    VIDEO_UPLOAD_MAX_AGE,
+    VIDEO_UPLOAD_SALT,
     scrub_stored_file,
     sync_video_url,
+    video_content_type,
 )
+from django.core import signing
+from django.core.files.storage import default_storage
+from .models import club_video_upload_to
 from .service_platform_subscription import (
     member_deletion_block_reason,
     platform_billing_change_block_reason,
@@ -7726,34 +7732,82 @@ class ClubViewSet(viewsets.ModelViewSet):
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"ok": True})
 
-    @action(detail=True, methods=["post", "delete"], url_path="section-video")
+    @action(detail=True, methods=["delete"], url_path="section-video")
     def section_video(self, request, pk=None):
         club = self.get_object()
         if not has_permission(request.user, club, "site"):
             return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
 
-        if request.method == "DELETE":
-            _delete_club_video(club)
-            return Response(status=status.HTTP_204_NO_CONTENT)
+        _delete_club_video(club)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
-        uploaded = request.FILES.get("file")
-        if uploaded is None:
+    @action(detail=True, methods=["post"], url_path="section-video/start")
+    def section_video_start(self, request, pk=None):
+        """Open an upload the browser sends straight to cloud storage."""
+        club = self.get_object()
+        if not has_permission(request.user, club, "site"):
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            size = int(request.data.get("size"))
+        except (TypeError, ValueError):
+            size = 0
+        if size <= 0:
             return Response({"detail": "動画ファイルがありません。"}, status=status.HTTP_400_BAD_REQUEST)
-        if uploaded.size > VIDEO_MAX_BYTES:
+        if size > VIDEO_MAX_BYTES:
             return Response(
                 {"detail": VIDEO_SIZE_MESSAGE, "code": "video_size"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        content_type = (getattr(uploaded, "content_type", "") or "").split(";")[0].strip().lower()
-        filename = (getattr(uploaded, "name", "") or "").lower()
-        if content_type not in VIDEO_CONTENT_TYPES:
-            if filename.endswith(".mp4"):
-                content_type = "video/mp4"
-            elif filename.endswith(".webm"):
-                content_type = "video/webm"
-        if content_type not in VIDEO_CONTENT_TYPES:
+        content_type = video_content_type(
+            request.data.get("content_type"), request.data.get("filename")
+        )
+        if content_type is None:
             return Response(
                 {"detail": VIDEO_TYPE_MESSAGE, "code": "video_type"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        extension = ".webm" if content_type == "video/webm" else ".mp4"
+        name = club_video_upload_to(ClubVideo(club=club), f"video{extension}")
+        # Cloud storage only accepts the upload from the page that asked for it.
+        origin = request.headers.get("Origin") or f"https://{request.get_host()}"
+        upload_url = default_storage.bucket.blob(name).create_resumable_upload_session(
+            content_type=content_type,
+            size=size,
+            origin=origin,
+        )
+        token = signing.dumps({"club": club.id, "name": name}, salt=VIDEO_UPLOAD_SALT)
+        return Response({"upload_url": upload_url, "token": token, "content_type": content_type})
+
+    @action(detail=True, methods=["post"], url_path="section-video/finish")
+    def section_video_finish(self, request, pk=None):
+        """Put an uploaded video on the site and drop the one it replaces."""
+        club = self.get_object()
+        if not has_permission(request.user, club, "site"):
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+
+        failed = Response(
+            {"detail": VIDEO_UPLOAD_FAILED_MESSAGE}, status=status.HTTP_400_BAD_REQUEST
+        )
+        try:
+            ticket = signing.loads(
+                str(request.data.get("token") or ""),
+                salt=VIDEO_UPLOAD_SALT,
+                max_age=VIDEO_UPLOAD_MAX_AGE,
+            )
+        except signing.BadSignature:
+            return failed
+        if ticket.get("club") != club.id:
+            return failed
+        name = ticket.get("name")
+        blob = default_storage.bucket.get_blob(name)
+        if blob is None:
+            return failed
+        if blob.size > VIDEO_MAX_BYTES:
+            blob.delete()
+            return Response(
+                {"detail": VIDEO_SIZE_MESSAGE, "code": "video_size"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -7761,7 +7815,7 @@ class ClubViewSet(viewsets.ModelViewSet):
         old_name = video.file.name if video is not None and video.file else ""
         if video is None:
             video = ClubVideo(club=club)
-        video.file = uploaded
+        video.file = name
         video.save()
         if old_name and old_name != video.file.name:
             try:
