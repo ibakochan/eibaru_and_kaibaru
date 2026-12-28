@@ -1,7 +1,6 @@
 """Club pictures and the single header video stored in cloud storage."""
 
 FREE_IMAGE_LIMIT = 100
-SUBSCRIBED_IMAGE_LIMIT = 1000
 SLATE_IMAGE_LIMIT = FREE_IMAGE_LIMIT
 # Lesson photos and salon course photos share one pile per club.
 CATALOG_IMAGE_LIMIT = FREE_IMAGE_LIMIT
@@ -14,7 +13,7 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", "
 def media_image_limit(club):
     """Gallery and lesson photos stay at 100 until the club is subscribed."""
     if getattr(club, "subscription_active", False):
-        return SUBSCRIBED_IMAGE_LIMIT
+        return None
     return FREE_IMAGE_LIMIT
 
 
@@ -58,7 +57,7 @@ def catalog_picture_block_message(club_id, *, already_has_picture):
     if already_has_picture:
         return None
     limit = catalog_image_limit_for(club_id)
-    if catalog_picture_count(club_id) >= limit:
+    if limit is not None and catalog_picture_count(club_id) >= limit:
         return catalog_image_limit_message(limit)
     return None
 

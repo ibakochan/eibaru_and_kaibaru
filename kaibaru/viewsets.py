@@ -1401,7 +1401,7 @@ class SlateImageViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_200_OK)
 
         image_limit = media_image_limit(club)
-        if SlateImage.objects.filter(club_id=club_id).count() >= image_limit:
+        if image_limit is not None and SlateImage.objects.filter(club_id=club_id).count() >= image_limit:
             return Response(
                 {"detail": slate_image_limit_message(image_limit), "code": "image_limit"},
                 status=status.HTTP_400_BAD_REQUEST,
