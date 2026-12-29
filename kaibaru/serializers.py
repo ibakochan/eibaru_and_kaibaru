@@ -3365,6 +3365,13 @@ _YOUTUBE_ID = re.compile(
 )
 
 
+def _news_url(value):
+    text = (value or "").strip()
+    if text and not text.lower().startswith(("http://", "https://")):
+        return "https://" + text
+    return text
+
+
 class ClubNewsSerializer(serializers.ModelSerializer):
     class Meta:
         model = ClubNews
@@ -3388,6 +3395,17 @@ class ClubNewsSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "category": {"error_messages": {"does_not_exist": "カテゴリーを選び直してください。"}},
         }
+
+    def to_internal_value(self, data):
+        # URLField rejects facebook.com, so add https before that check.
+        if hasattr(data, "copy"):
+            data = data.copy()
+        else:
+            data = dict(data)
+        for key in ("youtube_url", "link_url"):
+            if key in data:
+                data[key] = _news_url(data.get(key))
+        return super().to_internal_value(data)
 
     def validate(self, attrs):
         # A post stays with the club it was written for.
