@@ -1369,6 +1369,28 @@ def _save_news_categories(club, payload):
     ClubNews.objects.filter(club=club, category__isnull=True).update(category=saved[0])
 
 
+def sees_member_news(user, club):
+    """Members-only posts go to this club's members, its owner, and its site managers."""
+    if not user or not getattr(user, "is_authenticated", False) or club is None:
+        return False
+    if has_permission(user, club, "site"):
+        return True
+    return Member.objects.filter(club=club).filter(Q(user=user) | Q(owner=user)).exists()
+
+
+def club_news_payload(club, request):
+    posts = ClubNews.objects.filter(club=club).order_by("-published_on", "-id")
+    if not sees_member_news(getattr(request, "user", None), club):
+        posts = posts.filter(members_only=False)
+    return {
+        "categories": [
+            {"id": row.id, "name": row.name, "is_default": row.is_default}
+            for row in ClubNewsCategory.objects.filter(club=club).order_by("order", "id")
+        ],
+        "posts": ClubNewsSerializer(posts, many=True, context={"request": request}).data,
+    }
+
+
 class ClubNewsViewSet(viewsets.ModelViewSet):
     queryset = ClubNews.objects.select_related("club")
     serializer_class = ClubNewsSerializer
@@ -1378,6 +1400,17 @@ class ClubNewsViewSet(viewsets.ModelViewSet):
         club_id = self.request.query_params.get("club")
         if club_id:
             queryset = queryset.filter(club_id=club_id)
+        elif self.action == "list":
+            return queryset.none()
+        if self.action in {"list", "retrieve"}:
+            # A members-only post is left out unless this viewer may read it.
+            visible = Q(members_only=False)
+            user = self.request.user
+            if user and user.is_authenticated:
+                visible |= Q(club__owner=user)
+                visible |= Q(club__members__user=user, club__members__manager_role__site=True)
+                visible |= Q(club__members__user=user) | Q(club__members__owner=user)
+            queryset = queryset.filter(visible).distinct()
         return queryset
 
     def create(self, request, *args, **kwargs):
@@ -5124,11 +5157,6 @@ class ClubViewSet(viewsets.ModelViewSet):
                 "events__addons",
                 *event_lookups,
                 "slate_images",
-                Prefetch(
-                    "news_posts",
-                    queryset=ClubNews.objects.order_by("-published_on", "-id"),
-                ),
-                "news_categories",
                 "level_systems__lessons",
                 Prefetch(
                     "join_requests",
@@ -5190,6 +5218,10 @@ class ClubViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
         serializer = self.get_serializer(club, context={"request": request})
         return Response(serializer.data)
+
+    @action(detail=True, methods=["get"], url_path="news")
+    def news(self, request, pk=None):
+        return Response(club_news_payload(self.get_object(), request))
 
     @action(detail=False, methods=["get"], url_path="sites")
     def sites(self, request):
@@ -8458,11 +8490,6 @@ class ClubViewSet(viewsets.ModelViewSet):
         scrub_sticky_nav(page_content)
         club.page_content = json.dumps(page_content)
         club.save()
-
-        # News may have changed after the club was loaded.
-        prefetched = getattr(club, "_prefetched_objects_cache", {})
-        prefetched.pop("news_posts", None)
-        prefetched.pop("news_categories", None)
 
         serializer = self.get_serializer(club, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

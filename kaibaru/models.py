@@ -770,6 +770,7 @@ class ClubNews(models.Model):
     author_name = models.CharField(max_length=80, blank=True)
     link_url = models.URLField(max_length=300, blank=True)
     link_label = models.CharField(max_length=40, blank=True)
+    members_only = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

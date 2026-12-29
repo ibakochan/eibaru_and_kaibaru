@@ -3381,6 +3381,7 @@ class ClubNewsSerializer(serializers.ModelSerializer):
             "author_name",
             "link_url",
             "link_label",
+            "members_only",
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
@@ -3427,8 +3428,6 @@ class ClubSerializer(serializers.ModelSerializer):
     frozen = serializers.SerializerMethodField()
     platform_bill = serializers.SerializerMethodField()
     slate_images = SlateImageSerializer(many=True, read_only=True)
-    news = serializers.SerializerMethodField()
-    news_categories = serializers.SerializerMethodField()
     level_systems = LevelSystemSerializer(many=True, read_only=True)
     join_requests = serializers.SerializerMethodField()
     my_join_requests = serializers.SerializerMethodField()
@@ -3441,16 +3440,6 @@ class ClubSerializer(serializers.ModelSerializer):
     custom_domain = serializers.CharField(read_only=True, allow_null=True)
     custom_domain_status = serializers.CharField(read_only=True)
     custom_domain_target = serializers.SerializerMethodField()
-
-    def get_news(self, club):
-        posts = club.news_posts.all()
-        return ClubNewsSerializer(posts, many=True, context=self.context).data
-
-    def get_news_categories(self, club):
-        return [
-            {"id": row.id, "name": row.name, "is_default": row.is_default}
-            for row in club.news_categories.all()
-        ]
 
     def get_service_staff(self, club):
         """Public salon staff: name, photo, introduction, and course names."""
@@ -3623,8 +3612,6 @@ class ClubSerializer(serializers.ModelSerializer):
             "frozen",
             "platform_bill",
             "slate_images",
-            "news",
-            "news_categories",
             "page_content",
             "membership_plans",
             "membership_plan_groups",
