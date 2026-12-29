@@ -12,6 +12,7 @@ PERMISSION_FIELDS = (
     "expenses",
     "income",
     "stock",
+    "inquiry_email",
 )
 
 SELF_PAYMENT_MESSAGE = "自分の支払いや給与は変更できません。"

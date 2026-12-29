@@ -278,6 +278,7 @@ class ClubManagerAdmin(admin.ModelAdmin):
         "expenses",
         "income",
         "stock",
+        "inquiry_email",
     )
     raw_id_fields = ("member",)
 

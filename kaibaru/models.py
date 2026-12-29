@@ -3678,6 +3678,7 @@ class ClubManager(models.Model):
     expenses = models.BooleanField(default=False)
     income = models.BooleanField(default=False)
     stock = models.BooleanField(default=False)
+    inquiry_email = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.member_id}"

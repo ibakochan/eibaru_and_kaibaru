@@ -6,7 +6,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from .custom_domain_hosts import club_public_host
-from .models import Club, SubscriptionItem, Member
+from .models import Club, ClubManager, SubscriptionItem, Member
 from django.db import transaction
  
 from datetime import datetime, timedelta
@@ -2880,8 +2880,20 @@ def send_inquiry_email(self, club_id, name, furigana, phone_number, email, heade
         .filter(id=club_id, is_deleted=False)
         .first()
     )
-    if not club or not club.owner_id or not club.owner.email:
-        logger.warning("[EMAIL] Inquiry for club %s has no owner email.", club_id)
+    if not club:
+        return
+
+    # The owner always gets it. Managers the owner picked get a copy.
+    owner_email = club.owner.email if club.owner_id else ""
+    manager_emails = ClubManager.objects.filter(
+        inquiry_email=True,
+        member__club=club,
+        member__is_manager=True,
+    ).values_list("member__user__email", flat=True)
+    copies = sorted({address for address in manager_emails if address and address != owner_email})
+    recipients = [owner_email] if owner_email else copies
+    if not recipients:
+        logger.warning("[EMAIL] Inquiry for club %s has nobody to email.", club_id)
         return
 
     club_name = club.title or club.subdomain or ("the club" if club_is_english(club) else "クラブ")
@@ -2911,7 +2923,8 @@ def send_inquiry_email(self, club_id, name, furigana, phone_number, email, heade
         subject=subject,
         body=body,
         from_email=settings.DEFAULT_FROM_EMAIL,
-        to=[club.owner.email],
+        to=recipients,
+        cc=copies if owner_email else [],
         reply_to=[email],
     )
     mail.send()
