@@ -8080,6 +8080,10 @@ class ClubViewSet(viewsets.ModelViewSet):
             elif section_type == "inquiry":
                 new_section["show_in_menu"] = False
 
+            # News sits in the home page scroll unless the owner gives it a page.
+            if section_type == "news":
+                new_section["own_page"] = request.data.get("own_page") is True
+
             # Only custom sections get editable content
             if section_type == "custom":
                 new_section["layout"] = {
@@ -8232,6 +8236,10 @@ class ClubViewSet(viewsets.ModelViewSet):
             show_in_menu = request.data.get("show_in_menu")
             if section.get("type") != "header" and isinstance(show_in_menu, bool):
                 section["show_in_menu"] = show_in_menu
+
+            own_page = request.data.get("own_page")
+            if section.get("type") == "news" and isinstance(own_page, bool):
+                section["own_page"] = own_page
 
             if section.get("type") == "header" and "header" in request.data:
                 header_data = request.data.get("header")
