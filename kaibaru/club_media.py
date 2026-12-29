@@ -4,7 +4,9 @@ FREE_IMAGE_LIMIT = 100
 SLATE_IMAGE_LIMIT = FREE_IMAGE_LIMIT
 # Lesson photos and salon course photos share one pile per club.
 CATALOG_IMAGE_LIMIT = FREE_IMAGE_LIMIT
-NEWS_KEEP = 20
+NEWS_KEEP = 20  # per news category
+NEWS_CATEGORY_LIMIT = 10
+NEWS_CATEGORY_NAME_MAX = 30
 IMAGE_MAX_BYTES = 5 * 1024 * 1024
 VIDEO_MAX_BYTES = 25 * 1024 * 1024
 VIDEO_CONTENT_TYPES = {"video/mp4", "video/webm"}

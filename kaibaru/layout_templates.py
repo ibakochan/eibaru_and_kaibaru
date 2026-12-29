@@ -476,6 +476,11 @@ STICKY_ICONS = {
     "home", "schedule", "access", "contact", "phone", "time",
     "join", "members", "memberCard", "teacher",
     "payment", "cash", "login", "featured",
+    "news", "announcement", "party", "birthday", "gift", "ticket", "camp",
+    "trophy", "medal", "ranking", "team", "test", "certificate", "graduation",
+    "training", "running", "swimming", "martialArts", "ball", "music", "spa",
+    "scissors", "study",
+    "faq", "voices", "photos", "movie", "shop", "parking", "kids",
 }
 
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")

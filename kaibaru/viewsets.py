@@ -3,7 +3,7 @@ from rest_framework import viewsets, serializers, status
 from rest_framework.decorators import action
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
-from .models import TicketGrant, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubVideo, Lesson, LessonDateCancel, LessonDateStaff, LessonDateStaffMember, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
+from .models import TicketGrant, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubNewsCategory, ClubVideo, Lesson, LessonDateCancel, LessonDateStaff, LessonDateStaffMember, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
 from .manager_permissions import has_permission
 from accounts.models import CustomUser
 from django.contrib.auth import login
@@ -21,6 +21,8 @@ from .service_legacy_subscription import (
 )
 from .club_access import MEMBERS_REQUIRE_SUBSCRIPTION, club_has_platform_subscription
 from .club_media import (
+    NEWS_CATEGORY_LIMIT,
+    NEWS_CATEGORY_NAME_MAX,
     NEWS_KEEP,
     catalog_picture_block_message,
     media_image_limit,
@@ -1304,6 +1306,69 @@ def _delete_news_post(news):
     news.delete()
 
 
+def _trim_news(news):
+    """Each category keeps its newest NEWS_KEEP posts, counting this one."""
+    others = (
+        ClubNews.objects.filter(club=news.club, category=news.category)
+        .exclude(pk=news.pk)
+        .order_by("published_on", "id")
+    )
+    overflow = others.count() - (NEWS_KEEP - 1)
+    if overflow > 0:
+        for old in others[:overflow]:
+            _delete_news_post(old)
+
+
+def _save_news_categories(club, payload):
+    """Make the club's news categories match the list from the section form.
+
+    Everything is checked before anything is written. A category missing from
+    the list is removed together with its posts.
+    """
+    if not isinstance(payload, list) or not payload:
+        raise ValueError("お知らせのカテゴリーを1つ以上作ってください。")
+    if len(payload) > NEWS_CATEGORY_LIMIT:
+        raise ValueError("カテゴリーは10個までです。")
+
+    existing = {row.id: row for row in ClubNewsCategory.objects.filter(club=club)}
+    rows = []
+    names = set()
+    claimed = set()
+    for item in payload:
+        item = item if isinstance(item, dict) else {}
+        name = str(item.get("name") or "").strip()
+        if not name:
+            raise ValueError("カテゴリー名を入力してください。")
+        if len(name) > NEWS_CATEGORY_NAME_MAX:
+            raise ValueError("カテゴリー名は30文字までです。")
+        if name.casefold() in names:
+            raise ValueError("同じ名前のカテゴリーがあります。")
+        names.add(name.casefold())
+
+        row_id = item.get("id")
+        row = existing.get(row_id) if isinstance(row_id, int) and row_id not in claimed else None
+        if row is not None:
+            claimed.add(row.id)
+        rows.append((row, name, bool(item.get("is_default"))))
+
+    default_index = next((index for index, row in enumerate(rows) if row[2]), 0)
+    saved = []
+    for index, (row, name, _) in enumerate(rows):
+        row = row or ClubNewsCategory(club=club)
+        row.name = name
+        row.order = index
+        row.is_default = index == default_index
+        row.save()
+        saved.append(row)
+
+    removed = ClubNewsCategory.objects.filter(club=club).exclude(pk__in=[row.pk for row in saved])
+    for news in ClubNews.objects.filter(category__in=removed):
+        _delete_news_post(news)
+    removed.delete()
+    # Posts written before categories existed join the first one.
+    ClubNews.objects.filter(club=club, category__isnull=True).update(category=saved[0])
+
+
 class ClubNewsViewSet(viewsets.ModelViewSet):
     queryset = ClubNews.objects.select_related("club")
     serializer_class = ClubNewsSerializer
@@ -1325,16 +1390,7 @@ class ClubNewsViewSet(viewsets.ModelViewSet):
         club = serializer.validated_data["club"]
         with transaction.atomic():
             Club.objects.select_for_update().get(pk=club.pk)
-            news = serializer.save()
-            existing = (
-                ClubNews.objects.filter(club=news.club)
-                .exclude(pk=news.pk)
-                .order_by("published_on", "id")
-            )
-            overflow = existing.count() - (NEWS_KEEP - 1)
-            if overflow > 0:
-                for old in existing[:overflow]:
-                    _delete_news_post(old)
+            _trim_news(serializer.save())
 
     def update(self, request, *args, **kwargs):
         news = self.get_object()
@@ -1358,8 +1414,13 @@ class ClubNewsViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         current = serializer.instance
         old_name = current.image.name if current.image else ""
+        old_category = current.category_id
         clear = self.request.data.get("clear_image") in {"1", "true", "True"}
-        updated = serializer.save()
+        with transaction.atomic():
+            Club.objects.select_for_update().get(pk=current.club_id)
+            updated = serializer.save()
+            if updated.category_id != old_category:
+                _trim_news(updated)
         if clear and not self.request.FILES.get("image") and updated.image:
             updated.image.delete(save=True)
             return
@@ -5067,6 +5128,7 @@ class ClubViewSet(viewsets.ModelViewSet):
                     "news_posts",
                     queryset=ClubNews.objects.order_by("-published_on", "-id"),
                 ),
+                "news_categories",
                 "level_systems__lessons",
                 Prefetch(
                     "join_requests",
@@ -8029,6 +8091,16 @@ class ClubViewSet(viewsets.ModelViewSet):
                 video = ClubVideo.objects.filter(club=club).first()
                 new_section["video_url"] = video.file.url if video is not None and video.file else None
 
+            if section_type == "news":
+                try:
+                    _save_news_categories(club, request.data.get("news_categories"))
+                except ValueError as exc:
+                    transaction.set_rollback(True)
+                    return Response(
+                        {"detail": str(exc)},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
             if section_type == "event":
                 try:
                     save_section_event(
@@ -8093,6 +8165,16 @@ class ClubViewSet(viewsets.ModelViewSet):
 
             if section.get("type") == "member" and "profile_title" in request.data:
                 section["profile_title"] = (profile_title or "").strip() or "プロフィール"
+
+            if section.get("type") == "news" and "news_categories" in request.data:
+                try:
+                    _save_news_categories(club, request.data.get("news_categories"))
+                except ValueError as exc:
+                    transaction.set_rollback(True)
+                    return Response(
+                        {"detail": str(exc)},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
             if section.get("type") == "event" and "event" in request.data:
                 try:
@@ -8376,6 +8458,11 @@ class ClubViewSet(viewsets.ModelViewSet):
         scrub_sticky_nav(page_content)
         club.page_content = json.dumps(page_content)
         club.save()
+
+        # News may have changed after the club was loaded.
+        prefetched = getattr(club, "_prefetched_objects_cache", {})
+        prefetched.pop("news_posts", None)
+        prefetched.pop("news_categories", None)
 
         serializer = self.get_serializer(club, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)

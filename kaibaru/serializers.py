@@ -3371,6 +3371,7 @@ class ClubNewsSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "club",
+            "category",
             "title",
             "published_on",
             "summary",
@@ -3383,6 +3384,22 @@ class ClubNewsSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+        extra_kwargs = {
+            "category": {"error_messages": {"does_not_exist": "カテゴリーを選び直してください。"}},
+        }
+
+    def validate(self, attrs):
+        # A post stays with the club it was written for.
+        if self.instance is not None:
+            attrs.pop("club", None)
+        club = self.instance.club if self.instance is not None else attrs["club"]
+        category = attrs.get("category")
+        if category is not None and category.club_id != club.id:
+            raise serializers.ValidationError({"category": "カテゴリーを選び直してください。"})
+        keeps_current = "category" not in attrs and getattr(self.instance, "category_id", None)
+        if category is None and not keeps_current:
+            attrs["category"] = club.news_categories.order_by("-is_default", "order", "id").first()
+        return attrs
 
     def validate_youtube_url(self, value):
         text = (value or "").strip()
@@ -3411,6 +3428,7 @@ class ClubSerializer(serializers.ModelSerializer):
     platform_bill = serializers.SerializerMethodField()
     slate_images = SlateImageSerializer(many=True, read_only=True)
     news = serializers.SerializerMethodField()
+    news_categories = serializers.SerializerMethodField()
     level_systems = LevelSystemSerializer(many=True, read_only=True)
     join_requests = serializers.SerializerMethodField()
     my_join_requests = serializers.SerializerMethodField()
@@ -3427,6 +3445,12 @@ class ClubSerializer(serializers.ModelSerializer):
     def get_news(self, club):
         posts = club.news_posts.all()
         return ClubNewsSerializer(posts, many=True, context=self.context).data
+
+    def get_news_categories(self, club):
+        return [
+            {"id": row.id, "name": row.name, "is_default": row.is_default}
+            for row in club.news_categories.all()
+        ]
 
     def get_service_staff(self, club):
         """Public salon staff: name, photo, introduction, and course names."""
@@ -3600,6 +3624,7 @@ class ClubSerializer(serializers.ModelSerializer):
             "platform_bill",
             "slate_images",
             "news",
+            "news_categories",
             "page_content",
             "membership_plans",
             "membership_plan_groups",

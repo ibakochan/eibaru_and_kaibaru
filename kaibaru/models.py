@@ -739,8 +739,28 @@ class SlateImage(models.Model):
         return f"{self.club.subdomain} - Image {self.id}"
 
 
+class ClubNewsCategory(models.Model):
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="news_categories")
+    name = models.CharField(max_length=30)
+    order = models.PositiveSmallIntegerField(default=0)
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return f"{self.club.subdomain} - {self.name}"
+
+
 class ClubNews(models.Model):
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="news_posts")
+    category = models.ForeignKey(
+        ClubNewsCategory,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="posts",
+    )
     title = models.CharField(max_length=120)
     published_on = models.DateField(default=datetime.date.today)
     summary = models.CharField(max_length=200, blank=True)
