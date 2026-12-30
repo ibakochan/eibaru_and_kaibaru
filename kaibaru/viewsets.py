@@ -11,6 +11,7 @@ import re
 import unicodedata
 import json
 import logging
+from django.db import IntegrityError
 from django.db.models import Q, F
 from datetime import date
 from django.db.models import IntegerField, Sum, Value
@@ -7433,13 +7434,20 @@ class ClubViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["post"], url_path="create-trial")
     def create_trial(self, request):
-        subdomain = request.data.get("subdomain")
+        subdomain = str(request.data.get("subdomain") or "").strip().lower()
         language = str(request.data.get("language") or "ja").strip().lower()
         if language not in {"ja", "en"}:
             language = "ja"
 
         def say(ja, en):
             return en if language == "en" else ja
+
+        def subdomain_problem(ja, en):
+            message = say(ja, en)
+            return Response(
+                {"error": message, "subdomain": message},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         accepted = request.data.get("terms_accepted")
         if accepted is not True and str(accepted or "").strip().lower() not in {
@@ -7486,47 +7494,36 @@ class ClubViewSet(viewsets.ModelViewSet):
             )
 
         if not subdomain:
-            return Response(
-                {"error": say("サブドメインは必須項目です。", "The web address is required.")},
-                status=status.HTTP_400_BAD_REQUEST,
+            return subdomain_problem(
+                "サブドメインは必須項目です。",
+                "The web address is required.",
             )
 
         if not VALID_SUBDOMAIN_RE.match(subdomain):
-            return Response(
-                {"error": say(
-                    "サブドメインは英数字とハイフンのみ使用可能です。",
-                    "Use only letters, numbers, and hyphens.",
-                )},
-                status=status.HTTP_400_BAD_REQUEST
+            return subdomain_problem(
+                "サブドメインは英数字とハイフンのみ使用可能です。",
+                "Use only letters, numbers, and hyphens.",
             )
 
         if subdomain.startswith("-") or subdomain.endswith("-"):
-            return Response(
-                {"error": say(
-                    "サブドメインはハイフンで始めたり終えたりできません。",
-                    "Don't start or end the web address with a hyphen.",
-                )},
-                status=status.HTTP_400_BAD_REQUEST
+            return subdomain_problem(
+                "サブドメインはハイフンで始めたり終えたりできません。",
+                "Don't start or end the web address with a hyphen.",
             )
 
-        if Club.objects.filter(subdomain=subdomain, is_deleted=False).exists():
-            return Response(
-                {"error": say(
-                    "このサブドメインはすでに使用されています。",
-                    "That web address is already taken.",
-                )},
-                status=status.HTTP_400_BAD_REQUEST
+        # Deleted clubs still keep the address, so check every club.
+        if Club.all_objects.filter(subdomain__iexact=subdomain).exists():
+            return subdomain_problem(
+                "このサブドメインはすでに使用されています。",
+                "That web address is already taken.",
             )
 
         FORBIDDEN_SUBDOMAINS = ["www", "kaibaru"]
 
-        if subdomain.lower() in FORBIDDEN_SUBDOMAINS:
-            return Response(
-                {"error": say(
-                    f"サブドメイン '{subdomain}' は使用できません。",
-                    f"'{subdomain}' can't be used.",
-                )},
-                status=status.HTTP_400_BAD_REQUEST
+        if subdomain in FORBIDDEN_SUBDOMAINS:
+            return subdomain_problem(
+                f"サブドメイン '{subdomain}' は使用できません。",
+                f"'{subdomain}' can't be used.",
             )
         
         # Optional ready-made site: "template" is a Club.layout key. Blank or
@@ -7562,13 +7559,19 @@ class ClubViewSet(viewsets.ModelViewSet):
                 "page_content": page,
             }
 
-        club = Club.objects.create(
-            subdomain=subdomain,
-            owner=request.user,
-            expiration_date=timezone.now(),
-            language=language,
-            **extra,
-        )
+        try:
+            club = Club.objects.create(
+                subdomain=subdomain,
+                owner=request.user,
+                expiration_date=timezone.now(),
+                language=language,
+                **extra,
+            )
+        except IntegrityError:
+            return subdomain_problem(
+                "このサブドメインはすでに使用されています。",
+                "That web address is already taken.",
+            )
 
         serializer = self.get_serializer(club, context={"request": request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)

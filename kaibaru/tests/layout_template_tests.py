@@ -803,6 +803,17 @@ class CreateTrialTemplateTests(TestCase):
         self.assertEqual(denied.status_code, 403)
         self.assertEqual(Club.objects.get(pk=club.pk).layout, "yoga")
 
+    def test_taken_subdomain_returns_a_field_error(self):
+        Club.objects.create(subdomain="tpltaken", owner=self.owner)
+        response = self.client.post(
+            self.URL,
+            {"subdomain": "TplTaken", "terms_accepted": True, "language": "en"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["subdomain"], "That web address is already taken.")
+        self.assertEqual(Club.objects.filter(subdomain="tpltaken").count(), 1)
+
     def test_terms_are_required(self):
         response = self.client.post(
             self.URL, {"subdomain": "tplterms", "template": "yoga"}, format="json"
