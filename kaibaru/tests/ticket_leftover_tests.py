@@ -9,6 +9,7 @@ from kaibaru.models import (
     Club,
     Lesson,
     Member,
+    MembershipPlan,
     Reservation,
     TicketGrant,
     TicketType,
@@ -115,6 +116,34 @@ class TicketLeftoverTests(TestCase):
 
         self.assertEqual(self.listed().status_code, 403)
         self.assertEqual(self.mark(self.grant, "refunded").status_code, 403)
+
+    def test_type_used_by_a_ticket_plan_cannot_be_stopped(self):
+        ticket_type = TicketType.objects.create(club=self.club, name="monthly")
+        plan = MembershipPlan.objects.create(
+            club=self.club,
+            name="Monthly tickets",
+            plan_type=MembershipPlan.PlanType.TICKET_PLAN,
+            ticket_type=ticket_type,
+            ticket_quantity=4,
+            price=6000,
+            interval="month",
+            stripe_price_id="price_leftover",
+        )
+        url = f"/api/ticket-types/{ticket_type.id}/?club_subdomain=leftoverclub"
+
+        blocked = self.client.delete(url)
+
+        self.assertEqual(blocked.status_code, 400)
+        ticket_type.refresh_from_db()
+        self.assertTrue(ticket_type.active)
+
+        plan.is_deleted = True
+        plan.save(update_fields=["is_deleted"])
+        allowed = self.client.delete(url)
+
+        self.assertEqual(allowed.status_code, 204)
+        ticket_type.refresh_from_db()
+        self.assertFalse(ticket_type.active)
 
     def test_returned_ticket_goes_back_to_not_handled(self):
         lesson = Lesson.objects.create(

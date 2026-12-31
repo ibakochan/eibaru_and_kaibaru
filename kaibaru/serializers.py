@@ -674,6 +674,11 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
                         )
                     })
 
+                if not attrs["ticket_type"].active:
+                    raise serializers.ValidationError({
+                        "ticket_type": "このチケットタイプは現在無効です。"
+                    })
+
                 ticket_quantity = attrs.get(
                     "ticket_quantity"
                 )

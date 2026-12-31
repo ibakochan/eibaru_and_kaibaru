@@ -136,6 +136,8 @@ MESSAGE_EN = {
     "会員予約にはログインが必要です。": "Sign in to book as a member.",
     "使用するチケットを選択してください。": "Choose the ticket to use.",
     "対応の種類が正しくありません。": "That choice isn't valid.",
+    "このチケットタイプは現在無効です。": "This ticket type has been stopped.",
+    "このチケット種類を使っているチケットプランがあります。先にそのプランを削除してください。": "A ticket plan still uses this ticket type. Delete that plan first.",
     "保存する設定がありません。": "There's nothing to save.",
     "値は0以上にしてください。": "Use 0 or more.",
     "公開範囲を変更する権限がありません。": "You can't change who can see this.",

@@ -2270,6 +2270,12 @@ class TicketTypeViewSet(viewsets.ModelViewSet):
                 "detail": "許可なし"
             })
 
+        # A ticket plan would keep adding tickets nobody can use.
+        if instance.ticket_plans.filter(is_deleted=False).exists():
+            raise serializers.ValidationError({
+                "detail": "このチケット種類を使っているチケットプランがあります。先にそのプランを削除してください。"
+            })
+
         # Don't actually delete it if packages/grants may reference it.
         instance.active = False
         instance.save(update_fields=["active"])
