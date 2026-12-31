@@ -51,6 +51,30 @@ def has_permission(user, club, permission):
     return bool(role and getattr(role, permission, False))
 
 
+def clubs_with_permission(user, permission):
+    """Club ids the user owns, or manages with this permission."""
+    from django.db.models import Q
+    from .models import Club
+
+    if permission not in PERMISSION_FIELDS:
+        return []
+    if not user or not getattr(user, "is_authenticated", False):
+        return []
+    return list(
+        Club.objects.filter(is_deleted=False)
+        .filter(
+            Q(owner=user)
+            | Q(
+                members__user=user,
+                members__is_manager=True,
+                **{f"members__manager_role__{permission}": True},
+            )
+        )
+        .distinct()
+        .values_list("id", flat=True)
+    )
+
+
 def manages_own_money(user, member):
     """A manager acting on the member record tied to their own login."""
     if not user or not getattr(user, "is_authenticated", False) or member is None:

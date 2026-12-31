@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
 from .models import TicketGrant, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubNewsCategory, ClubVideo, Lesson, LessonDateCancel, LessonDateStaff, LessonDateStaffMember, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
-from .manager_permissions import has_permission
+from .manager_permissions import clubs_with_permission, has_permission
 from accounts.models import CustomUser
 from django.contrib.auth import login
 import re
@@ -2044,7 +2044,7 @@ class MemberViewSet(viewsets.ModelViewSet):
     def orphaned_ticket_grants(self, request):
         subdomain = request.query_params.get("club_subdomain")
         club = Club.objects.filter(subdomain=subdomain, is_deleted=False).first()
-        if club is None or not request.user.is_authenticated or club.owner_id != request.user.id:
+        if club is None or not has_permission(request.user, club, "plans"):
             return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
         grants = (
             TicketGrant.objects
@@ -2089,12 +2089,7 @@ class MemberViewSet(viewsets.ModelViewSet):
             .first()
         )
         club = grant.ticket_type.club if grant and grant.ticket_type_id else None
-        if (
-            grant is None
-            or club is None
-            or not request.user.is_authenticated
-            or club.owner_id != request.user.id
-        ):
+        if grant is None or club is None or not has_permission(request.user, club, "plans"):
             return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
         grant.dealt_with = True
         grant.save(update_fields=["dealt_with"])
@@ -2134,7 +2129,7 @@ class TicketTypeViewSet(viewsets.ModelViewSet):
     def leftover_grants(self, request):
         subdomain = request.query_params.get("club_subdomain")
         club = Club.objects.filter(subdomain=subdomain, is_deleted=False).first()
-        if club is None or not request.user.is_authenticated or club.owner_id != request.user.id:
+        if club is None or not has_permission(request.user, club, "plans"):
             return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
         grants = (
             TicketGrant.objects
@@ -2159,12 +2154,7 @@ class TicketTypeViewSet(viewsets.ModelViewSet):
             .first()
         )
         club = grant.ticket_type.club if grant else None
-        if (
-            club is None
-            or club.is_deleted
-            or not request.user.is_authenticated
-            or club.owner_id != request.user.id
-        ):
+        if club is None or club.is_deleted or not has_permission(request.user, club, "plans"):
             return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
 
         handling = request.data.get("handling")
@@ -2218,11 +2208,10 @@ class TicketTypeViewSet(viewsets.ModelViewSet):
                 club__is_deleted=False,
             )
 
-        # Only show ticket types belonging to clubs
-        # owned by the requesting user.
+        # Owners, and managers with plan permission, manage tickets.
         if self.request.user.is_authenticated:
             qs = qs.filter(
-                club__owner=self.request.user
+                club_id__in=clubs_with_permission(self.request.user, "plans")
             )
         else:
             qs = qs.none()
@@ -2323,7 +2312,7 @@ class TicketPackageViewSet(viewsets.ModelViewSet):
 
         if self.request.user.is_authenticated:
             qs = qs.filter(
-                club__owner=self.request.user
+                club_id__in=clubs_with_permission(self.request.user, "plans")
             )
         else:
             qs = qs.none()

@@ -7,11 +7,13 @@ from rest_framework.test import APIClient
 from accounts.models import CustomUser
 from kaibaru.models import (
     Club,
+    ClubManager,
     Lesson,
     Member,
     MembershipPlan,
     Reservation,
     TicketGrant,
+    TicketPackage,
     TicketType,
     TicketUsage,
 )
@@ -116,6 +118,84 @@ class TicketLeftoverTests(TestCase):
 
         self.assertEqual(self.listed().status_code, 403)
         self.assertEqual(self.mark(self.grant, "refunded").status_code, 403)
+
+    def make_manager(self, plans):
+        user = CustomUser.objects.create_user(
+            username=f"leftovermanager{int(plans)}",
+            email=f"leftover-manager-{int(plans)}@example.com",
+            password="pass123",
+        )
+        member = Member.objects.create(
+            user=user,
+            owner=user,
+            club=self.club,
+            full_name="管理人",
+            is_manager=True,
+        )
+        ClubManager.objects.create(member=member, plans=plans)
+        return user
+
+    def test_plan_manager_can_manage_tickets(self):
+        active_type = TicketType.objects.create(club=self.club, name="active")
+        TicketPackage.objects.create(
+            club=self.club,
+            ticket_type=active_type,
+            name="4回",
+            quantity=4,
+            price=0,
+        )
+        orphan = TicketGrant.objects.create(
+            member=None,
+            member_name="退会者",
+            ticket_type=active_type,
+            source=TicketGrant.Source.PURCHASE,
+            quantity=2,
+        )
+        self.client.force_authenticate(self.make_manager(plans=True))
+
+        types = self.client.get("/api/ticket-types/?club_subdomain=leftoverclub")
+        packages = self.client.get("/api/ticket-packages/?club_subdomain=leftoverclub")
+        leftovers = self.listed()
+        marked = self.mark(self.grant, "refunded")
+        orphaned = self.client.get(
+            "/api/members/orphaned-ticket-grants/?club_subdomain=leftoverclub"
+        )
+        resolved = self.client.post(
+            f"/api/members/orphaned-ticket-grants/{orphan.id}/resolve/"
+        )
+
+        self.assertEqual(types.status_code, 200)
+        self.assertEqual(
+            sorted(row["name"] for row in types.data),
+            ["active", "yoga"],
+        )
+        self.assertEqual(packages.status_code, 200)
+        self.assertEqual([row["name"] for row in packages.data], ["4回"])
+        self.assertEqual(leftovers.status_code, 200)
+        self.assertEqual([row["id"] for row in leftovers.data], [self.grant.id])
+        self.assertEqual(marked.status_code, 200)
+        self.assertEqual(orphaned.status_code, 200)
+        self.assertEqual([row["id"] for row in orphaned.data], [orphan.id])
+        self.assertEqual(resolved.status_code, 200)
+
+    def test_manager_without_plans_cannot_manage_tickets(self):
+        self.client.force_authenticate(self.make_manager(plans=False))
+
+        types = self.client.get("/api/ticket-types/?club_subdomain=leftoverclub")
+        packages = self.client.get("/api/ticket-packages/?club_subdomain=leftoverclub")
+
+        self.assertEqual(types.status_code, 200)
+        self.assertEqual(types.data, [])
+        self.assertEqual(packages.status_code, 200)
+        self.assertEqual(packages.data, [])
+        self.assertEqual(self.listed().status_code, 403)
+        self.assertEqual(self.mark(self.grant, "refunded").status_code, 403)
+        self.assertEqual(
+            self.client.get(
+                "/api/members/orphaned-ticket-grants/?club_subdomain=leftoverclub"
+            ).status_code,
+            403,
+        )
 
     def test_type_used_by_a_ticket_plan_cannot_be_stopped(self):
         ticket_type = TicketType.objects.create(club=self.club, name="monthly")
