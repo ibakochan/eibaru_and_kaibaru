@@ -1746,9 +1746,9 @@ def send_visitor_reservation_confirmation_email(
             subject = f"{club_name}: your booking is confirmed"
             intro = (
                 f"Thanks for booking at {club_name}.\n"
-                f"Your booking is confirmed, and one class credit was used.\n\n"
+                f"Your booking is confirmed, and one ticket was used.\n\n"
             )
-            payment_section = "Payment\n1 class credit\n\n"
+            payment_section = "Payment\n1 ticket\n\n"
         elif reservation.payment_method == "cash":
             subject = f"{club_name}: your booking is confirmed"
             intro = (
@@ -2331,10 +2331,10 @@ def _cancel_notice(reservation, language="ja"):
     if language == "en":
         if method == "ticket":
             return (
-                "Cancelling does not return the class credit. "
+                "Cancelling does not return the ticket. "
                 "You can undo it if the date hasn't passed and there's still room. "
-                "Booking the same class again puts this booking back, and it won't use another credit. "
-                "If the club returns the credit, you'll need to make a new booking."
+                "Booking the same class again puts this booking back, and it won't use another ticket. "
+                "If the club returns the ticket, you'll need to make a new booking."
             )
         if method == "stripe" and amount > 0:
             return (
@@ -2788,7 +2788,7 @@ def send_reservation_canceled_email(self, kind, reservation_id):
     )
     if club_is_english(club):
         if reservation.payment_method == "ticket":
-            kept = "The class credit is not returned."
+            kept = "The ticket is not returned."
         elif reservation.payment_method == "cash" and reservation.amount > 0:
             kept = "You pay at the club, so there is nothing to refund."
         elif reservation.payment_method == "stripe" and reservation.amount > 0:
@@ -2816,8 +2816,8 @@ def send_reservation_canceled_email(self, kind, reservation_id):
             restore_en = (
                 "You can undo this while the date hasn't passed and there's still room:\n"
                 f"{_restore_link(club, kind, reservation.id)}\n"
-                "Booking the same class again puts this booking back, and it won't use another class credit. "
-                "If the club returns the credit, you'll need to make a new booking.\n\n"
+                "Booking the same class again puts this booking back, and it won't use another ticket. "
+                "If the club returns the ticket, you'll need to make a new booking.\n\n"
             )
         elif can_restore and is_card_charge(reservation):
             restore_en = (
