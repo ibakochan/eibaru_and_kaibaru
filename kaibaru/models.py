@@ -2140,6 +2140,11 @@ class TicketGrant(models.Model):
         MANUAL = "manual", "Manual"
         SUBSCRIPTION = "subscription", "Subscription"
 
+    class RefundHandling(models.TextChoices):
+        UNHANDLED = "", "Not handled"
+        REFUNDED = "refunded", "Refunded"
+        NOT_REFUNDED = "not_refunded", "Not to be refunded"
+
     member = models.ForeignKey(
         Member,
         on_delete=models.SET_NULL,
@@ -2149,6 +2154,14 @@ class TicketGrant(models.Model):
     )
     member_name = models.CharField(max_length=200, blank=True, default="")
     dealt_with = models.BooleanField(default=False)
+
+    # What the owner did by hand with tickets left on a stopped ticket type.
+    refund_handling = models.CharField(
+        max_length=20,
+        choices=RefundHandling.choices,
+        blank=True,
+        default=RefundHandling.UNHANDLED,
+    )
 
     mutation = models.ForeignKey(
         SubscriptionMutation,

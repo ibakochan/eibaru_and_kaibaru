@@ -2101,9 +2101,87 @@ class MemberViewSet(viewsets.ModelViewSet):
         return Response({"id": grant.id, "dealt_with": True})
 
 
+def _leftover_grant_row(grant):
+    """A grant on a stopped ticket type that still has tickets, or None."""
+    used = sum(
+        usage.quantity
+        for usage in grant.usages.all()
+        if usage.refunded_at is None
+    )
+    remaining = grant.quantity - used
+    if remaining <= 0:
+        return None
+    return {
+        "id": grant.id,
+        "member_name": grant.member.full_name if grant.member_id else grant.member_name,
+        "member_deleted": grant.member_id is None,
+        "ticket_type_name": grant.ticket_type.name,
+        "package_name": grant.package.name if grant.package_id else "",
+        "source": grant.source,
+        "quantity": grant.quantity,
+        "remaining_quantity": remaining,
+        "granted_at": grant.granted_at.isoformat(),
+        "expires_at": grant.expires_at.isoformat() if grant.expires_at else None,
+        "handling": grant.refund_handling,
+    }
+
+
 class TicketTypeViewSet(viewsets.ModelViewSet):
     serializer_class = TicketTypeSerializer
     queryset = TicketType.objects.all()
+
+    @action(detail=False, methods=["get"], url_path="leftover-grants")
+    def leftover_grants(self, request):
+        subdomain = request.query_params.get("club_subdomain")
+        club = Club.objects.filter(subdomain=subdomain, is_deleted=False).first()
+        if club is None or not request.user.is_authenticated or club.owner_id != request.user.id:
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+        grants = (
+            TicketGrant.objects
+            .filter(ticket_type__club=club, ticket_type__active=False)
+            .select_related("ticket_type", "member", "package")
+            .prefetch_related("usages")
+            .order_by("ticket_type__name", "member__full_name", "member_name", "id")
+        )
+        rows = (_leftover_grant_row(grant) for grant in grants)
+        return Response([row for row in rows if row])
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path=r"leftover-grants/(?P<grant_id>\d+)/handling",
+    )
+    def set_leftover_handling(self, request, grant_id=None):
+        grant = (
+            TicketGrant.objects
+            .select_related("ticket_type__club", "member", "package")
+            .filter(id=grant_id, ticket_type__active=False)
+            .first()
+        )
+        club = grant.ticket_type.club if grant else None
+        if (
+            club is None
+            or club.is_deleted
+            or not request.user.is_authenticated
+            or club.owner_id != request.user.id
+        ):
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+
+        handling = request.data.get("handling")
+        if handling not in TicketGrant.RefundHandling.values:
+            return Response(
+                {"detail": "対応の種類が正しくありません。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        grant.refund_handling = handling
+        update_fields = ["refund_handling"]
+        # A deleted member's tickets are also listed in member management.
+        if grant.member_id is None:
+            grant.dealt_with = bool(handling)
+            update_fields.append("dealt_with")
+        grant.save(update_fields=update_fields)
+        return Response(_leftover_grant_row(grant))
 
     def get_serializer_context(self):
         context = super().get_serializer_context()

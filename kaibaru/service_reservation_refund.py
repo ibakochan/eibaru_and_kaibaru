@@ -442,6 +442,12 @@ def _refund_ticket(reservation):
         usage.refunded_at = timezone.now()
         usage.save(update_fields=["refunded_at"])
 
+        # The leftover count changed, so the owner needs to decide again.
+        grant = usage.grant
+        if grant.refund_handling:
+            grant.refund_handling = ""
+            grant.save(update_fields=["refund_handling"])
+
 
 def _mark_refunded(reservation, stripe_refund_id=None):
     from .reservation_cancel import release_card_reservation_key

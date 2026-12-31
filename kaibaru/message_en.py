@@ -135,6 +135,7 @@ MESSAGE_EN = {
     "付けられる記録が見つかりません。": "Those records can't be attached.",
     "会員予約にはログインが必要です。": "Sign in to book as a member.",
     "使用するチケットを選択してください。": "Choose the ticket to use.",
+    "対応の種類が正しくありません。": "That choice isn't valid.",
     "保存する設定がありません。": "There's nothing to save.",
     "値は0以上にしてください。": "Use 0 or more.",
     "公開範囲を変更する権限がありません。": "You can't change who can see this.",
