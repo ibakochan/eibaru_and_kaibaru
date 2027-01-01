@@ -1,11 +1,16 @@
+import logging
+from datetime import timedelta
+
 import stripe
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from .pricing import calculate_ticket_expiration
 from .charge_amounts import normalize_paid_amount, platform_fee_kwargs
 from .cash_reservations import resolve_payment_method
+from .reservation_checkout_recovery import may_still_appear
 
 from .models import (
     Member,
@@ -20,7 +25,11 @@ from .stripe_service import (
 )
 
 
+logger = logging.getLogger(__name__)
+
 STRIPE_CHECKOUT_MINUTES = 30
+# Past the Checkout lifetime, so a pending purchase can be settled.
+RECONCILE_AFTER_MINUTES = 31
 
 OWN_HOUSEHOLD_MESSAGE = (
     "自分のアカウントの会員は支払い済みにできません。"
@@ -113,6 +122,143 @@ def mark_cash_purchase(*, purchase_id, action, user):
             ),
         )
     return purchase
+
+
+def complete_card_purchase(*, purchase_id, payment_intent_id):
+    """Mark a card purchase paid and grant its tickets, once."""
+    with transaction.atomic():
+        purchase = (
+            TicketPurchase.objects
+            .select_for_update()
+            .get(id=purchase_id)
+        )
+        if purchase.status in (
+            TicketPurchase.Status.PAID,
+            TicketPurchase.Status.REFUNDED,
+        ):
+            return False
+
+        paid_at = timezone.now()
+        purchase.status = TicketPurchase.Status.PAID
+        purchase.paid_at = paid_at
+        if payment_intent_id:
+            purchase.stripe_payment_intent_id = payment_intent_id
+        purchase.save(
+            update_fields=["status", "paid_at", "stripe_payment_intent_id"]
+        )
+
+        if purchase.member is None:
+            logger.warning(
+                "[TICKET PURCHASE] Paid, but the member was deleted. "
+                "No tickets granted. purchase=%s",
+                purchase.id,
+            )
+            return True
+
+        package = purchase.package
+        TicketGrant.objects.create(
+            member=purchase.member,
+            ticket_type=package.ticket_type,
+            source=TicketGrant.Source.PURCHASE,
+            package=package,
+            quantity=purchase.quantity,
+            expires_at=calculate_ticket_expiration(
+                package=package,
+                granted_at=paid_at,
+            ),
+        )
+    return True
+
+
+def _find_card_payment(purchase, stripe_account):
+    """Ask Stripe what happened to a card purchase.
+
+    Returns ("paid", payment_intent_id), ("unpaid", None) when the purchase
+    can no longer be paid, or ("waiting", None).
+    """
+    if purchase.stripe_checkout_session_id:
+        session = stripe.checkout.Session.retrieve(
+            purchase.stripe_checkout_session_id,
+            stripe_account=stripe_account,
+        )
+        if session.get("payment_status") == "paid":
+            return "paid", session.get("payment_intent")
+        if session.get("status") == "expired":
+            return "unpaid", None
+        return "waiting", None
+
+    # No Checkout session: a saved card charge, which only Stripe may know
+    # about if the app stopped before saving the result.
+    intents = list(
+        stripe.PaymentIntent.search(
+            query=f"metadata['ticket_purchase_id']:'{purchase.id}'",
+            limit=10,
+            stripe_account=stripe_account,
+        ).auto_paging_iter()
+    )
+    for intent in intents:
+        if intent.status == "succeeded":
+            return "paid", intent.id
+    if any(i.status in ("processing", "requires_capture") for i in intents):
+        return "waiting", None
+    if may_still_appear(purchase.created_at):
+        return "waiting", None
+    return "unpaid", None
+
+
+def reconcile_pending_ticket_purchases(now=None):
+    """Settle card ticket purchases that are still pending.
+
+    Covers a missed webhook or a crash after a saved card was charged.
+    Pay-in-person requests are marked by the club, so they are left alone.
+    """
+    now = now or timezone.now()
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    purchases = (
+        TicketPurchase.objects
+        .filter(
+            status=TicketPurchase.Status.PENDING,
+            payment_method="stripe",
+            created_at__lt=now - timedelta(minutes=RECONCILE_AFTER_MINUTES),
+        )
+        .select_related("package__club")
+        .order_by("created_at", "id")
+    )
+
+    counts = {"checked": 0, "paid": 0, "canceled": 0, "waiting": 0, "failed": 0}
+    for purchase in purchases:
+        counts["checked"] += 1
+        stripe_account = purchase.package.club.stripe_account_id
+        if not stripe_account:
+            counts["failed"] += 1
+            continue
+
+        try:
+            result, payment_intent_id = _find_card_payment(
+                purchase, stripe_account
+            )
+            if result == "paid":
+                if complete_card_purchase(
+                    purchase_id=purchase.id,
+                    payment_intent_id=payment_intent_id,
+                ):
+                    counts["paid"] += 1
+            elif result == "unpaid":
+                counts["canceled"] += TicketPurchase.objects.filter(
+                    id=purchase.id,
+                    status=TicketPurchase.Status.PENDING,
+                ).update(status=TicketPurchase.Status.CANCELED)
+            else:
+                counts["waiting"] += 1
+        except Exception:
+            # Left pending, so the next run tries again.
+            counts["failed"] += 1
+            logger.exception(
+                "[TICKET PURCHASE RECONCILE] Could not check purchase=%s",
+                purchase.id,
+            )
+
+    return counts
 
 
 class TicketPurchaseService:
@@ -372,34 +518,10 @@ class TicketPurchaseService:
         )
 
         if payment_intent is not None:
-            paid_at = timezone.now()
-            with transaction.atomic():
-                locked_purchase = (
-                    TicketPurchase.objects
-                    .select_for_update()
-                    .get(id=purchase.id)
-                )
-                locked_purchase.status = TicketPurchase.Status.PAID
-                locked_purchase.paid_at = paid_at
-                locked_purchase.stripe_payment_intent_id = payment_intent.id
-                locked_purchase.save(
-                    update_fields=[
-                        "status",
-                        "paid_at",
-                        "stripe_payment_intent_id",
-                    ]
-                )
-                TicketGrant.objects.create(
-                    member=member,
-                    ticket_type=ticket_type,
-                    source=TicketGrant.Source.PURCHASE,
-                    package=package,
-                    quantity=package.quantity,
-                    expires_at=calculate_ticket_expiration(
-                        package=package,
-                        granted_at=paid_at,
-                    ),
-                )
+            complete_card_purchase(
+                purchase_id=purchase.id,
+                payment_intent_id=payment_intent.id,
+            )
 
             return {
                 "purchase_id": purchase.id,

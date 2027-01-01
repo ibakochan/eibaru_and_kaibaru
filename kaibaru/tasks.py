@@ -820,7 +820,8 @@ def reconcile_expired_canceling_subscriptions():
 def reconcile_member_reservation_payments():
     """
     Periodic safety-net for member, visitor, and trial
-    reservations paid through Stripe.
+    reservations paid through Stripe, plus event and service
+    bookings, merch orders, and ticket pack purchases.
 
     Handles the failure window where:
 
@@ -856,6 +857,7 @@ def reconcile_member_reservation_payments():
         from .service_service_reservation import (
             ServiceReservationPaymentReconciler,
         )
+        from .service_ticket_purchase import reconcile_pending_ticket_purchases
 
         event_result = (
             EventReservationPaymentReconciler
@@ -866,15 +868,17 @@ def reconcile_member_reservation_payments():
             .reconcile_old_unpaid_reservations()
         )
         merch_result = reconcile_open_merch_orders()
+        ticket_result = reconcile_pending_ticket_purchases()
 
         logger.info(
             "[MEMBER RESERVATION TASK] "
             "Finished payment reconciliation result=%s event_result=%s "
-            "service_result=%s merch_result=%s",
+            "service_result=%s merch_result=%s ticket_result=%s",
             result,
             event_result,
             service_result,
             merch_result,
+            ticket_result,
         )
 
         return {
@@ -882,6 +886,7 @@ def reconcile_member_reservation_payments():
             "events": event_result,
             "services": service_result,
             "merch": merch_result,
+            "tickets": ticket_result,
         }
 
     except Exception:

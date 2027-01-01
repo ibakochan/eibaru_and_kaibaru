@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import TicketGrant, Reservation, SubscriptionMutation, SubscriptionItem, Subscription, Club, Member, MembershipPlan, Invoice, InvoiceItem, Payment
 from .reservation_checkout_recovery import (
+    may_still_appear,
     read_stripe_payment,
     record_stripe_payment,
     soft_delete_reservation,
@@ -3062,13 +3063,24 @@ class MemberReservationPaymentReconciler:
 
         if payment_intent is None:
 
+            # One charge for a group is filed under its first booking.
+            lead_id = reservation.id
+            if reservation.start_token:
+                lead_id = (
+                    Reservation.objects
+                    .filter(start_token=reservation.start_token)
+                    .order_by("id")
+                    .values_list("id", flat=True)
+                    .first()
+                )
+
             try:
 
                 search_result = (
                     stripe.PaymentIntent.search(
                         query=(
                             "metadata['reservation_id']:"
-                            f"'{reservation.id}'"
+                            f"'{lead_id}'"
                         ),
                         limit=10,
                         stripe_account=(
@@ -3091,6 +3103,15 @@ class MemberReservationPaymentReconciler:
             payment_intents = list(
                 search_result.auto_paging_iter()
             )
+            if lead_id != reservation.id:
+                payment_intents = [
+                    pi
+                    for pi in payment_intents
+                    if cls._checkout_matches_reservation(
+                        pi.metadata,
+                        reservation.id,
+                    )
+                ]
 
             if payment_intents:
 
@@ -3119,17 +3140,22 @@ class MemberReservationPaymentReconciler:
                     )
 
         # -----------------------------------------------------
-        # No PaymentIntent exists.
+        # No PaymentIntent found.
         #
-        # This means the existing-card payment path never
-        # created a PaymentIntent.
-        #
-        # Since this reservation is already older than the
-        # hold period, there is nothing in Stripe that can
-        # eventually turn it into a successful payment.
+        # Stripe search can lag behind a real charge, so keep
+        # looking for a day before deleting. The spot is
+        # already released after the hold period.
         # -----------------------------------------------------
 
         if payment_intent is None:
+
+            started_at = (
+                reservation.checkout_started_at
+                or reservation.created_at
+            )
+
+            if may_still_appear(started_at):
+                return "waiting"
 
             logger.warning(
                 "[MEMBER RESERVATION RECONCILE] "
@@ -3406,29 +3432,16 @@ class MemberReservationPaymentReconciler:
         # -----------------------------------------------------
         # No Checkout Session found.
         #
-        # IMPORTANT:
-        #
-        # We do NOT immediately delete here.
-        #
-        # The session may have been created but Stripe's list
-        # endpoint may not have returned it yet, or Stripe may
-        # be experiencing a temporary API inconsistency.
-        #
-        # Since we don't have definitive Stripe evidence that
-        # the checkout expired or failed, leave the reservation.
+        # A visitor or trial booking paid with a saved card
+        # never has one, so look for the charge itself.
         # -----------------------------------------------------
 
         if checkout_session is None:
 
-            logger.warning(
-                "[MEMBER RESERVATION RECONCILE] "
-                "Reservation=%s has no matching Checkout Session. "
-                "Leaving reservation unchanged because Stripe "
-                "state cannot be confirmed.",
-                reservation.id,
+            return cls._reconcile_payment_intent(
+                reservation=reservation,
+                club=club,
             )
-
-            return "waiting"
 
         session_id = checkout_session.id
 

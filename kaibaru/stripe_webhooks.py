@@ -224,6 +224,7 @@ def stripe_connected_webhook(request):
                 order_id=merch_order_id,
                 session_id=session.get("id") or "",
                 payment_intent_id=session.get("payment_intent") or "",
+                account_id=account_id,
             )
             return webhook_ok(event_record)
 

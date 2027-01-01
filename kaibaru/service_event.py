@@ -47,6 +47,7 @@ from .models import (
 from .reservation_checkout_recovery import (
     checkout_content_changed,
     expire_checkout_session,
+    may_still_appear,
     read_stripe_payment,
     record_stripe_payment,
     same_checkout_person,
@@ -2031,12 +2032,10 @@ class EventReservationPaymentReconciler:
                 payment_intent = max(chosen, key=lambda item: item.created)
 
         if payment_intent is None:
-            logger.warning(
-                "[EVENT RESERVATION RECONCILE] Reservation=%s has no "
-                "PaymentIntent. Leaving unchanged.",
-                reservation.id,
-            )
-            return "waiting"
+            started_at = reservation.checkout_started_at or reservation.created_at
+            if may_still_appear(started_at):
+                return "waiting"
+            return cls._abandon(reservation, club)
 
         if payment_intent.status == "succeeded":
             cls._mark_paid(
@@ -2116,12 +2115,11 @@ class EventReservationPaymentReconciler:
                 )
 
         if checkout_session is None:
-            logger.warning(
-                "[EVENT RESERVATION RECONCILE] Reservation=%s has no matching "
-                "Checkout Session. Leaving unchanged.",
-                reservation.id,
+            # No Checkout at all: a saved card may have been charged.
+            return cls._reconcile_payment_intent(
+                reservation=reservation,
+                club=club,
             )
-            return "waiting"
 
         session_id = checkout_session.id
         session_status = checkout_session.get("status")

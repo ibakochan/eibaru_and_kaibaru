@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 
 import stripe
 from django.utils import timezone
@@ -10,6 +11,14 @@ TERMINAL_PAYMENT_INTENT_STATUSES = {
     "requires_payment_method",
     "canceled",
 }
+
+# Stripe search can lag, so a charge it cannot find yet gets this long to
+# appear before the record is given up on.
+NO_CHARGE_CANCEL_HOURS = 24
+
+
+def may_still_appear(started_at):
+    return started_at > timezone.now() - timedelta(hours=NO_CHARGE_CANCEL_HOURS)
 
 
 class StripePaymentView:

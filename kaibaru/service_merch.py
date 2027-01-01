@@ -7,6 +7,7 @@ order is placed and marked received at the start of the next date.
 
 from __future__ import annotations
 
+import logging
 import secrets
 from datetime import datetime, time, timedelta
 
@@ -19,9 +20,17 @@ from django.utils import timezone
 
 from .charge_amounts import normalize_paid_amount, persisted_charge_amount, platform_fee_kwargs
 from .models import Member, MerchOrder, StockItem
+from .reservation_checkout_recovery import may_still_appear, read_stripe_payment
+
+logger = logging.getLogger(__name__)
 
 HOLD_MINUTES = 31
 CHECKOUT_MINUTES = 30
+
+UNCONFIRMED_MESSAGE = (
+    "決済の確認ができませんでした。"
+    "購入履歴を確認してから、もう一度お試しください。"
+)
 
 
 class MerchError(Exception):
@@ -313,6 +322,16 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
     if quantity < 1:
         raise MerchError("数量を選んでください。")
     member = _buyer_member(user, club)
+    if method == "stripe" and user and getattr(user, "is_authenticated", False):
+        resumed = _resume_unsettled_order(
+            club=club,
+            item_id=item_id,
+            quantity=quantity,
+            user=user,
+            origin=origin,
+        )
+        if resumed is not None:
+            return resumed
     now = timezone.now()
     with transaction.atomic():
         item = (
@@ -367,6 +386,10 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
             _queue_merch_confirmation(order.id)
             return {"order": _order_payload(order, user), "paid": True}
 
+    return _pay_by_card(order, origin)
+
+
+def _pay_by_card(order, origin):
     charged = _charge_saved_card(order)
     if charged:
         return charged
@@ -375,7 +398,59 @@ def place_order(*, club, item_id, quantity, method, user, full_name, email, orig
     except Exception:
         cancel_open_order(order.id)
         raise MerchError("カード決済を開始できませんでした。")
-    return {"order": _order_payload(order, user), "checkout_url": session.url, "paid": False}
+    return {
+        "order": _order_payload(order, order.user),
+        "checkout_url": session.url,
+        "paid": False,
+    }
+
+
+def _resume_unsettled_order(*, club, item_id, quantity, user, origin):
+    """Finish an earlier attempt at the same purchase rather than charge twice.
+
+    Returns None when a new order should be made.
+    """
+    order = (
+        MerchOrder.objects.filter(
+            club=club,
+            item_id=item_id,
+            user=user,
+            quantity=quantity,
+            payment_method="stripe",
+            status=MerchOrder.Status.UNPAID,
+            canceled=False,
+            created_at__gte=timezone.now() - timedelta(minutes=CHECKOUT_MINUTES),
+        )
+        .select_related("club", "item", "user")
+        .order_by("-id")
+        .first()
+    )
+    if order is None or order.item is None or order.item.price != order.unit_price:
+        return None
+
+    view = _stripe_payment(order)
+    if view.paid:
+        _mark_stripe_paid(
+            order.id,
+            view.payment_intent_id or "",
+            view.session_id or "",
+        )
+        order.refresh_from_db()
+        return {"order": _order_payload(order, user), "paid": True}
+    if view.open_url:
+        return {
+            "order": _order_payload(order, user),
+            "checkout_url": view.open_url,
+            "paid": False,
+        }
+    if not view.confirmed_unpaid:
+        raise MerchError(UNCONFIRMED_MESSAGE)
+    if view.session_id:
+        cancel_open_order(order.id)
+        return None
+    # Same order, so the same Stripe key: a charge that did go through
+    # is returned again instead of being made twice.
+    return _pay_by_card(order, origin)
 
 
 def _charge_saved_card(order):
@@ -401,7 +476,10 @@ def _charge_saved_card(order):
             idempotency_key=f"merch_order_{order.id}",
         )
     except stripe.error.StripeError:
-        return None
+        # The card may have been charged, so Checkout must not open. The
+        # order stays unpaid until the periodic check finds out.
+        logger.exception("[MERCH] Saved card charge unknown order=%s", order.id)
+        raise MerchError(UNCONFIRMED_MESSAGE)
     if intent is None:
         return None
     _mark_stripe_paid(order.id, intent.id, "")
@@ -436,9 +514,11 @@ def _start_checkout(order, origin):
         "stripe_account": club.stripe_account_id,
         "idempotency_key": f"merch_checkout_{order.id}_{secrets.token_hex(4)}",
     }
-    fee = platform_fee_kwargs(charge_amount)
-    if fee:
-        kwargs["payment_intent_data"] = fee
+    # Metadata on the PaymentIntent too, so the payment can be searched for.
+    kwargs["payment_intent_data"] = {
+        "metadata": kwargs["metadata"],
+        **platform_fee_kwargs(charge_amount),
+    }
     if order.user_id:
         from .stripe_service import (
             get_or_create_stripe_customer,
@@ -466,10 +546,20 @@ def _mark_stripe_paid(order_id, payment_intent_id, session_id):
             .filter(id=order_id, is_deleted=False)
             .first()
         )
-        if order is None or order.canceled or order.refunded_at:
+        if order is None or order.refunded_at:
             return None
+        if order.canceled:
+            # A paid, canceled order was voided by the club. An unpaid one
+            # was given up on before Stripe showed the payment.
+            if order.status == MerchOrder.Status.PAID:
+                return None
+            order.canceled = False
         if order.status != MerchOrder.Status.PAID:
-            _take_stock(order)
+            try:
+                _take_stock(order)
+            except MerchError:
+                # The money is taken, so the order is still recorded.
+                logger.warning("[MERCH] Paid without enough stock order=%s", order.id)
             order.status = MerchOrder.Status.PAID
             order.paid_at = timezone.now()
         if payment_intent_id:
@@ -495,7 +585,15 @@ def _queue_merch_confirmation(order_id):
     transaction.on_commit(send)
 
 
-def complete_paid_merch_checkout(*, order_id, session_id, payment_intent_id):
+def complete_paid_merch_checkout(*, order_id, session_id, payment_intent_id, account_id):
+    order = MerchOrder.objects.select_related("club").filter(id=order_id).first()
+    if order is None or order.club.stripe_account_id != account_id:
+        logger.error(
+            "[MERCH CHECKOUT] No order for this account order=%s account=%s",
+            order_id,
+            account_id,
+        )
+        return None
     return _mark_stripe_paid(order_id, payment_intent_id or "", session_id or "")
 
 
@@ -508,10 +606,22 @@ def cancel_open_order(order_id):
         order.save(update_fields=["canceled"])
 
 
+def _stripe_payment(order):
+    stripe.api_key = settings.STRIPE_SECRET_KEY
+    return read_stripe_payment(
+        order,
+        order.club.stripe_account_id,
+        metadata_key="merch_order_id",
+    )
+
+
 def reconcile_open_merch_orders(now=None):
+    """Settle unpaid card orders with the same rules as reservations.
+
+    A Stripe error or a Checkout that is still open leaves the order alone.
+    """
     now = now or timezone.now()
     cutoff = now - timedelta(minutes=HOLD_MINUTES)
-    stripe.api_key = settings.STRIPE_SECRET_KEY
     orders = MerchOrder.objects.filter(
         status=MerchOrder.Status.UNPAID,
         canceled=False,
@@ -520,24 +630,26 @@ def reconcile_open_merch_orders(now=None):
     ).select_related("club")
     completed = 0
     for order in orders:
-        session = None
-        if order.stripe_checkout_session_id and order.club.stripe_account_id:
-            try:
-                session = stripe.checkout.Session.retrieve(
-                    order.stripe_checkout_session_id,
-                    stripe_account=order.club.stripe_account_id,
-                )
-            except stripe.error.StripeError:
-                session = None
-        if session and session.get("payment_status") == "paid":
-            _mark_stripe_paid(
+        try:
+            view = _stripe_payment(order)
+            if not view.paid:
+                if not view.confirmed_unpaid:
+                    continue
+                if not view.session_id and may_still_appear(order.created_at):
+                    continue
+                cancel_open_order(order.id)
+                # Look again, in case it was paid while being given up on.
+                view = _stripe_payment(order)
+                if not view.paid:
+                    continue
+            if _mark_stripe_paid(
                 order.id,
-                session.get("payment_intent") or "",
-                session.get("id") or "",
-            )
-            completed += 1
-        else:
-            cancel_open_order(order.id)
+                view.payment_intent_id or "",
+                view.session_id or "",
+            ):
+                completed += 1
+        except Exception:
+            logger.exception("[MERCH RECONCILE] Could not check order=%s", order.id)
     return completed
 
 
