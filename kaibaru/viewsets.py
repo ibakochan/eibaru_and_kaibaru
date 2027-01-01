@@ -2097,8 +2097,23 @@ class MemberViewSet(viewsets.ModelViewSet):
         return Response({"id": grant.id, "dealt_with": True})
 
 
+def _leftover_expired_before_deletion(grant):
+    """True when the tickets expired a day or more before the type was deleted.
+
+    Types deleted before deleted_at existed have no date, so their leftovers stay listed.
+    """
+    deleted_at = grant.ticket_type.deleted_at
+    if deleted_at is None or grant.expires_at is None:
+        return False
+    deleted_day = timezone.localtime(deleted_at).date()
+    expired_day = timezone.localtime(grant.expires_at).date()
+    return expired_day <= deleted_day - timedelta(days=1)
+
+
 def _leftover_grant_row(grant):
     """A grant on a stopped ticket type that still has tickets, or None."""
+    if _leftover_expired_before_deletion(grant):
+        return None
     used = sum(
         usage.quantity
         for usage in grant.usages.all()
@@ -2301,7 +2316,8 @@ class TicketTypeViewSet(viewsets.ModelViewSet):
 
         # Don't actually delete it if packages/grants may reference it.
         instance.active = False
-        instance.save(update_fields=["active"])
+        instance.deleted_at = timezone.now()
+        instance.save(update_fields=["active", "deleted_at"])
 
 class TicketPackageViewSet(viewsets.ModelViewSet):
     serializer_class = TicketPackageSerializer

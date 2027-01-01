@@ -1,7 +1,8 @@
-from datetime import date, time
+from datetime import date, datetime, time
 
 from django.db.models.signals import post_save
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import CustomUser
@@ -224,6 +225,31 @@ class TicketLeftoverTests(TestCase):
         self.assertEqual(allowed.status_code, 204)
         ticket_type.refresh_from_db()
         self.assertFalse(ticket_type.active)
+        self.assertIsNotNone(ticket_type.deleted_at)
+
+    def test_hides_tickets_that_expired_a_day_before_deletion(self):
+        self.ticket_type.deleted_at = timezone.make_aware(datetime(2027, 1, 2, 10, 0))
+        self.ticket_type.save(update_fields=["deleted_at"])
+        expired_earlier = TicketGrant.objects.create(
+            member=self.member,
+            ticket_type=self.ticket_type,
+            source=TicketGrant.Source.PURCHASE,
+            quantity=1,
+            expires_at=timezone.make_aware(datetime(2027, 1, 1, 23, 59, 59)),
+        )
+        expired_same_day = TicketGrant.objects.create(
+            member=self.member,
+            ticket_type=self.ticket_type,
+            source=TicketGrant.Source.PURCHASE,
+            quantity=1,
+            expires_at=timezone.make_aware(datetime(2027, 1, 2, 9, 0)),
+        )
+
+        ids = [row["id"] for row in self.listed().data]
+
+        self.assertNotIn(expired_earlier.id, ids)
+        self.assertIn(expired_same_day.id, ids)
+        self.assertIn(self.grant.id, ids)
 
     def test_returned_ticket_goes_back_to_not_handled(self):
         lesson = Lesson.objects.create(
