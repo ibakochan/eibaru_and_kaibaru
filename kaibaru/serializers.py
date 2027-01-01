@@ -4149,6 +4149,7 @@ class TicketPackageSerializer(serializers.ModelSerializer):
             "quantity",
             "price",
             "currency",
+            "payment_options",
             "ticket_expiration_mode",
             "ticket_expiration_days",
             "stripe_price_id",
@@ -4262,6 +4263,18 @@ class TicketPackageSerializer(serializers.ModelSerializer):
             if self.instance
             else "jpy",
         )
+
+        price = attrs.get("price", self.instance.price if self.instance else 0)
+        payment_options = attrs.get(
+            "payment_options",
+            self.instance.payment_options if self.instance else "stripe",
+        )
+
+        # Checked before saving, so a refused change leaves the pack as it was.
+        if price and payment_options == "stripe" and not club.stripe_account_id:
+            raise serializers.ValidationError({
+                "detail": "このクラブではオンライン決済が設定されていません。"
+            })
 
         if currency.lower() != "jpy":
             raise serializers.ValidationError({

@@ -3,7 +3,8 @@ from rest_framework import viewsets, serializers, status
 from rest_framework.decorators import action
 from rest_framework.viewsets import ViewSet
 from rest_framework.response import Response
-from .models import TicketGrant, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubNewsCategory, ClubVideo, Lesson, LessonDateCancel, LessonDateStaff, LessonDateStaffMember, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
+from .service_ticket_purchase import mark_cash_purchase, unpaid_cash_purchase_rows
+from .models import TicketGrant, TicketPurchase, TicketType, TicketPackage, Reservation, Event, EventReservation, MemberRecord, Invoice, MemberPricingAdjustment, Discount, DiscountCondition, SubscriptionItem, Member, Club, ClubNews, ClubNewsCategory, ClubVideo, Lesson, LessonDateCancel, LessonDateStaff, LessonDateStaffMember, Participation, SlateImage, JoinRequest, MembershipPlan, Subscription, ExpenseReceipt, LevelSystem
 from .manager_permissions import clubs_with_permission, has_permission
 from accounts.models import CustomUser
 from django.contrib.auth import login
@@ -2141,6 +2142,39 @@ class TicketTypeViewSet(viewsets.ModelViewSet):
         rows = (_leftover_grant_row(grant) for grant in grants)
         return Response([row for row in rows if row])
 
+    @action(detail=False, methods=["get"], url_path="unpaid-purchases")
+    def unpaid_purchases(self, request):
+        subdomain = request.query_params.get("club_subdomain")
+        club = Club.objects.filter(subdomain=subdomain, is_deleted=False).first()
+        if club is None or not has_permission(request.user, club, "plans"):
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+        return Response(unpaid_cash_purchase_rows(club, request.user))
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path=r"unpaid-purchases/(?P<purchase_id>\d+)/mark",
+    )
+    def mark_unpaid_purchase(self, request, purchase_id=None):
+        purchase = (
+            TicketPurchase.objects
+            .select_related("package__club")
+            .filter(id=purchase_id, payment_method="cash")
+            .first()
+        )
+        club = purchase.package.club if purchase else None
+        if club is None or club.is_deleted or not has_permission(request.user, club, "plans"):
+            return Response({"detail": "許可なし"}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            purchase = mark_cash_purchase(
+                purchase_id=purchase.id,
+                action=request.data.get("action"),
+                user=request.user,
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"id": purchase.id, "status": purchase.status})
+
     @action(
         detail=False,
         methods=["post"],
@@ -2347,16 +2381,13 @@ class TicketPackageViewSet(viewsets.ModelViewSet):
             currency="jpy",
         )
 
-        if int(package.price or 0) <= 0:
+        # Free and pay-in-person-only packs need nothing in Stripe.
+        if (
+            int(package.price or 0) <= 0
+            or package.payment_options == "cash"
+            or not club.stripe_account_id
+        ):
             return
-
-        if not club.stripe_account_id:
-            package.delete()
-            raise serializers.ValidationError({
-                "detail": (
-                    "このクラブではオンライン決済が設定されていません。"
-                )
-            })
 
         try:
             product_data = {
@@ -2428,12 +2459,9 @@ class TicketPackageViewSet(viewsets.ModelViewSet):
                 updated_package.save(update_fields=["stripe_price_id"])
             return
 
+        # Pay-in-person-only packs can exist without a connected account.
         if not club.stripe_account_id:
-            raise serializers.ValidationError({
-                "detail": (
-                    "このクラブではオンライン決済が設定されていません。"
-                )
-            })
+            return
 
         stripe_account = club.stripe_account_id
 

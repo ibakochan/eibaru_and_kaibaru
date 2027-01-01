@@ -1,6 +1,7 @@
 """Paid lesson, trial, and event reservations for income reporting.
 
-Ticket reservations are excluded. Refunded, deleted, canceled, and no-show
+Bookings made with a ticket are excluded; the ticket pack sale is counted
+instead. Refunded, deleted, canceled, and no-show
 rows are excluded. Cash reservations only count after paid_at is set.
 Stripe rows use paid_at, or created_at when paid_at was not stored.
 """
@@ -9,7 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from .charge_amounts import platform_fee_yen
-from .models import EventReservation, MerchOrder, Reservation
+from .models import EventReservation, MerchOrder, Reservation, TicketPurchase
 from .service_cash_platform_fee import month_bounds
 
 
@@ -100,7 +101,44 @@ def paid_reservation_counts_by_month(club_ids):
                 continue
             key = (local.year, local.month)
             counts[key] = counts.get(key, 0) + 1
+    for paid_at in _paid_ticket_purchases(club_ids).values_list("paid_at", flat=True):
+        local = timezone.localtime(paid_at)
+        key = (local.year, local.month)
+        counts[key] = counts.get(key, 0) + 1
     return counts
+
+
+def _paid_ticket_purchases(club_ids):
+    return TicketPurchase.objects.filter(
+        package__club_id__in=list(club_ids),
+        status=TicketPurchase.Status.PAID,
+        paid_at__isnull=False,
+        amount__gt=0,
+    )
+
+
+def _ticket_rows(club_ids, start, end):
+    if not club_ids:
+        return []
+    queryset = _paid_ticket_purchases(club_ids).select_related("member", "package")
+    if start is not None and end is not None:
+        queryset = queryset.filter(paid_at__gte=start, paid_at__lt=end)
+    rows = []
+    for purchase in queryset:
+        member = purchase.member
+        rows.append({
+            "id": f"ticket-{purchase.id}",
+            "kind": "ticket",
+            "title": purchase.package.name,
+            "full_name": member.full_name if member else purchase.member_name,
+            "amount": int(purchase.amount or 0),
+            "net_yen": purchase.net_yen,
+            "paid_on": timezone.localtime(purchase.paid_at).date().isoformat(),
+            "income_at": purchase.paid_at,
+            "payment_intent_id": purchase.stripe_payment_intent_id or "",
+            "payment_method": purchase.payment_method,
+        })
+    return rows
 
 
 def _merch_rows(club_ids, start, end):
@@ -148,6 +186,7 @@ def paid_reservations_for_clubs(club_ids, year=None, month=None):
         _rows(Reservation, club_ids, start=start, end=end, kind_for=_lesson_kind)
         + _rows(EventReservation, club_ids, start=start, end=end, kind_for=_event_kind)
         + _merch_rows(club_ids, start=start, end=end)
+        + _ticket_rows(club_ids, start=start, end=end)
     )
 
 
@@ -165,6 +204,9 @@ def reservation_application_fee_yen(rows):
         except (TypeError, ValueError):
             amount = 0
         if amount <= 0:
+            continue
+        # Pay-in-person tickets have no Stripe charge; their 1% is invoiced.
+        if row.get("kind") == "ticket" and row.get("payment_method") != "stripe":
             continue
         payment_intent_id = row.get("payment_intent_id") or ""
         if payment_intent_id:

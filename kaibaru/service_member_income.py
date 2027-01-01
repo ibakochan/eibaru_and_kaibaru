@@ -27,6 +27,7 @@ from .models import (
     MerchOrder,
     Reservation,
     TeacherInvoice,
+    TicketPurchase,
     WorkerInvoice,
 )
 from .service_cash_platform_fee import month_bounds, previous_month
@@ -369,7 +370,7 @@ def _reservation_from_income_row(row):
     from .models import EventReservation, Reservation
 
     kind, pk = str(row.get("id") or "").split("-", 1)
-    model = EventReservation if kind == "event" else Reservation
+    model = {"event": EventReservation, "ticket": TicketPurchase}.get(kind, Reservation)
     return model.objects.filter(pk=int(pk)).first()
 
 
@@ -397,6 +398,9 @@ def _persist_reservation_net(reservation):
         return
     intent_id = getattr(reservation, "stripe_payment_intent_id", None)
     if not intent_id:
+        return
+    if isinstance(reservation, TicketPurchase):
+        _persist_ticket_net(reservation, intent_id)
         return
     model = reservation.__class__
     siblings = list(
@@ -427,6 +431,18 @@ def _persist_reservation_net(reservation):
             type(row).objects.filter(pk=row.pk).update(net_yen=net)
         if row.pk == reservation.pk:
             reservation.net_yen = net
+
+
+def _persist_ticket_net(purchase, intent_id):
+    """One ticket purchase is one charge, so the whole Stripe fee is its own."""
+    account = purchase.package.club.stripe_account_id
+    if not account:
+        return
+    fee = _fee_from_payment_intent(account, intent_id)
+    if fee is None:
+        return
+    purchase.net_yen = settled_yen(purchase.amount, "stripe", fee)
+    TicketPurchase.objects.filter(pk=purchase.pk).update(net_yen=purchase.net_yen)
 
 
 def _ensure_reservation_nets(reservations, stripe_account):
@@ -592,6 +608,7 @@ def _reservation_ids(reservations):
     lesson_ids = []
     event_ids = []
     merch_ids = []
+    ticket_ids = []
     for row in reservations:
         parts = str(row.get("id") or "").split("-", 1)
         if len(parts) != 2:
@@ -605,9 +622,11 @@ def _reservation_ids(reservations):
             event_ids.append(pk_n)
         elif kind == "merch":
             merch_ids.append(pk_n)
+        elif kind == "ticket":
+            ticket_ids.append(pk_n)
         elif kind != "extra":
             lesson_ids.append(pk_n)
-    return lesson_ids, event_ids, merch_ids
+    return lesson_ids, event_ids, merch_ids, ticket_ids
 
 
 def _income_changed_since(calculated_at, invoices, reservations):
@@ -618,8 +637,10 @@ def _income_changed_since(calculated_at, invoices, reservations):
         issued_at = getattr(invoice, "issued_at", None)
         if issued_at and issued_at > calculated_at:
             return True
-    lesson_ids, event_ids, merch_ids = _reservation_ids(reservations)
+    lesson_ids, event_ids, merch_ids, ticket_ids = _reservation_ids(reservations)
     newer = Q(created_at__gt=calculated_at) | Q(paid_at__gt=calculated_at)
+    if ticket_ids and TicketPurchase.objects.filter(pk__in=ticket_ids).filter(newer).exists():
+        return True
     if lesson_ids and Reservation.objects.filter(pk__in=lesson_ids).filter(newer).exists():
         return True
     if event_ids and EventReservation.objects.filter(pk__in=event_ids).filter(newer).exists():
@@ -692,6 +713,11 @@ def _save_month_snapshot(club, year, month, start, invoices, reservations, platf
     income_changed = (
         record is None
         or _income_changed_since(record.calculated_at, invoices, reservations)
+        # Months saved before ticket sales were counted pick them up here.
+        or (
+            any(row.get("kind") == "ticket" for row in reservations)
+            and int(record.total_yen or 0) != _income_total(invoices, reservations)
+        )
     )
     if income_changed:
         total = _income_total(invoices, reservations)

@@ -5,8 +5,10 @@ from django.utils import timezone
 
 from .pricing import calculate_ticket_expiration
 from .charge_amounts import normalize_paid_amount, platform_fee_kwargs
+from .cash_reservations import resolve_payment_method
 
 from .models import (
+    Member,
     TicketPackage,
     TicketPurchase,
     TicketGrant,
@@ -20,8 +22,137 @@ from .stripe_service import (
 
 STRIPE_CHECKOUT_MINUTES = 30
 
+OWN_HOUSEHOLD_MESSAGE = (
+    "自分のアカウントの会員は支払い済みにできません。"
+    "ほかの管理人、またはオーナーに記録してもらってください。"
+)
+
+
+def _is_own_household(member, user):
+    return user.id in (member.user_id, member.owner_id)
+
+
+def unpaid_cash_purchase_rows(club, user):
+    """Pay-in-person ticket requests waiting to be marked paid or canceled."""
+    purchases = (
+        TicketPurchase.objects
+        .filter(
+            package__club=club,
+            payment_method="cash",
+            status=TicketPurchase.Status.PENDING,
+        )
+        .select_related("member", "package__ticket_type")
+        .order_by("created_at", "id")
+    )
+    rows = []
+    for purchase in purchases:
+        member = purchase.member
+        own = (
+            member is not None
+            and club.owner_id != user.id
+            and _is_own_household(member, user)
+        )
+        rows.append({
+            "id": purchase.id,
+            "member_name": member.full_name if member else purchase.member_name,
+            "member_deleted": member is None,
+            "package_name": purchase.package.name,
+            "ticket_type_name": purchase.package.ticket_type.name,
+            "ticket_type_stopped": not purchase.package.ticket_type.active,
+            "quantity": purchase.quantity,
+            "amount": purchase.amount,
+            "created_at": purchase.created_at.isoformat(),
+            "can_mark_paid": member is not None and not own,
+        })
+    return rows
+
+
+def mark_cash_purchase(*, purchase_id, action, user):
+    """Settle a pay-in-person request once: paid grants the tickets."""
+    if action not in ("paid", "canceled"):
+        raise ValueError("支払い状況の指定が正しくありません。")
+
+    with transaction.atomic():
+        purchase = (
+            TicketPurchase.objects
+            .select_for_update()
+            .get(id=purchase_id, payment_method="cash")
+        )
+
+        if purchase.status != TicketPurchase.Status.PENDING:
+            raise ValueError("この支払い状況はすでに確定しているため、変更できません。")
+
+        if action == "canceled":
+            purchase.status = TicketPurchase.Status.CANCELED
+            purchase.save(update_fields=["status"])
+            return purchase
+
+        member = purchase.member
+        if member is None:
+            raise ValueError("削除された会員のため、支払い済みにできません。")
+
+        package = purchase.package
+        if package.club.owner_id != user.id and _is_own_household(member, user):
+            raise ValueError(OWN_HOUSEHOLD_MESSAGE)
+
+        paid_at = timezone.now()
+        purchase.status = TicketPurchase.Status.PAID
+        purchase.paid_at = paid_at
+        purchase.save(update_fields=["status", "paid_at"])
+
+        validity = purchase if purchase.ticket_expiration_mode else package
+        TicketGrant.objects.create(
+            member=member,
+            ticket_type=package.ticket_type,
+            source=TicketGrant.Source.PURCHASE,
+            package=package,
+            quantity=purchase.quantity,
+            expires_at=calculate_ticket_expiration(
+                plan=validity,
+                granted_at=paid_at,
+            ),
+        )
+    return purchase
+
 
 class TicketPurchaseService:
+
+    @staticmethod
+    def _request_cash_purchase(*, package, member, amount):
+        """Record a pay-in-person request. Tickets come when it is marked paid."""
+        with transaction.atomic():
+            # Locking the member keeps a double click from making two requests.
+            Member.objects.select_for_update().get(pk=member.pk)
+
+            if TicketPurchase.objects.filter(
+                member=member,
+                package=package,
+                payment_method="cash",
+                status=TicketPurchase.Status.PENDING,
+            ).exists():
+                raise ValueError(
+                    "このチケットは現地払いの受付済みです。お支払いが確認されるとチケットが追加されます。"
+                )
+
+            purchase = TicketPurchase.objects.create(
+                member=member,
+                package=package,
+                quantity=package.quantity,
+                amount=amount,
+                currency=package.currency,
+                status=TicketPurchase.Status.PENDING,
+                payment_method="cash",
+                ticket_expiration_mode=package.ticket_expiration_mode,
+                ticket_expiration_days=package.ticket_expiration_days,
+            )
+
+        return {
+            "purchase_id": purchase.id,
+            "success": True,
+            "paid": False,
+            "pay_in_person": True,
+            "requires_checkout": False,
+        }
 
     @staticmethod
     def create_purchase(
@@ -29,6 +160,7 @@ class TicketPurchaseService:
         club,
         package,
         member,
+        payment_method=None,
     ):
         # --------------------------------------------------
         # Basic validation
@@ -124,6 +256,21 @@ class TicketPurchaseService:
             package.price,
             allow_free=True,
         )
+
+        method = resolve_payment_method(
+            club=club,
+            option=package.payment_options,
+            requested=payment_method,
+            amount=charged_amount,
+            subject="チケット",
+        )
+
+        if method == "cash":
+            return TicketPurchaseService._request_cash_purchase(
+                package=package,
+                member=member,
+                amount=charged_amount,
+            )
 
         if charged_amount > 0 and not club.stripe_account_id:
             raise ValueError(

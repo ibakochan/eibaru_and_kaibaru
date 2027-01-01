@@ -2033,6 +2033,13 @@ class TicketPackage(models.Model):
         default="jpy",
     )
 
+    # How a priced pack can be paid: card, pay in person, or either.
+    payment_options = models.CharField(
+        max_length=10,
+        choices=[("stripe", "Card"), ("cash", "Pay in person"), ("both", "Both")],
+        default="stripe",
+    )
+
     ticket_expiration_mode = models.CharField(
         max_length=30,
         choices=MembershipPlan.TicketExpirationMode.choices,
@@ -2075,6 +2082,7 @@ class TicketPurchase(models.Model):
         PAID = "paid", "Paid"
         FAILED = "failed", "Failed"
         REFUNDED = "refunded", "Refunded"
+        CANCELED = "canceled", "Canceled"
 
     member = models.ForeignKey(
         Member,
@@ -2128,6 +2136,22 @@ class TicketPurchase(models.Model):
         null=True,
         blank=True,
     )
+
+    payment_method = models.CharField(
+        max_length=20,
+        choices=[("stripe", "Card"), ("cash", "Pay in person")],
+        default="stripe",
+    )
+
+    # Validity at the time of the request, used when pay in person is marked paid.
+    ticket_expiration_mode = models.CharField(max_length=30, blank=True, default="")
+    ticket_expiration_days = models.PositiveIntegerField(null=True, blank=True)
+
+    # Card net after Stripe's fee, filled in when 収入歴 is opened.
+    net_yen = models.IntegerField(null=True, blank=True)
+
+    # Pay in person: the 1% has been added to a platform invoice.
+    platform_fee_applied = models.BooleanField(default=False)
 
     def __str__(self):
         name = self.member.full_name if self.member_id else (self.member_name or "削除された会員")

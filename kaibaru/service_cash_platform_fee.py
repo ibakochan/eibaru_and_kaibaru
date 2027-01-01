@@ -9,7 +9,7 @@ from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from .models import EventReservation, Invoice, MerchOrder, Reservation, ServiceReservation, Subscription
+from .models import EventReservation, Invoice, MerchOrder, Reservation, ServiceReservation, Subscription, TicketPurchase
 from .discounts import calculate_discounted_amount
 from .pricing import get_effective_subscription_price
 
@@ -52,6 +52,32 @@ def _billable_cash_reservations(model_or_qs, *, club_id=None, club_ids=None, sta
         queryset = queryset.filter(club_id=club_id)
     if club_ids is not None:
         queryset = queryset.filter(club_id__in=list(club_ids))
+    if start is not None:
+        queryset = queryset.filter(paid_at__gte=start)
+    if end is not None:
+        queryset = queryset.filter(paid_at__lt=end)
+    if unbilled_only:
+        queryset = queryset.filter(platform_fee_applied=False)
+    return queryset
+
+
+def _billable_ticket_purchases(queryset=None, *, club_id=None, club_ids=None, start=None, end=None, unbilled_only=False):
+    """Pay-in-person ticket packs the club has marked paid.
+
+    Card purchases are left out: their 1% is taken by Stripe at the charge.
+    The fee month is paid_at.
+    """
+    base = TicketPurchase.objects if queryset is None else queryset
+    queryset = base.filter(
+        status="paid",
+        payment_method="cash",
+        paid_at__isnull=False,
+        amount__gt=0,
+    )
+    if club_id is not None:
+        queryset = queryset.filter(package__club_id=club_id)
+    if club_ids is not None:
+        queryset = queryset.filter(package__club_id__in=list(club_ids))
     if start is not None:
         queryset = queryset.filter(paid_at__gte=start)
     if end is not None:
@@ -139,6 +165,13 @@ def apply_cash_platform_fees_for_month(year, month):
                 unbilled_only=True,
             ).values_list("club_id", flat=True)
         )
+    club_ids.update(
+        _billable_ticket_purchases(
+            start=start,
+            end=end,
+            unbilled_only=True,
+        ).values_list("package__club_id", flat=True)
+    )
 
     results = []
     for club_id in sorted(club_ids):
@@ -241,7 +274,32 @@ def _apply_club_month(club_id, year, month, start, end):
                 unbilled_only=True,
             ).order_by("id")
         )
-        if not invoices and not lesson_rows and not event_rows and not salon_rows:
+        merch_rows = list(
+            _billable_cash_reservations(
+                MerchOrder.objects.select_for_update().select_related("club"),
+                club_id=club_id,
+                start=start,
+                end=end,
+                unbilled_only=True,
+            ).order_by("id")
+        )
+        ticket_rows = list(
+            _billable_ticket_purchases(
+                TicketPurchase.objects.select_for_update(),
+                club_id=club_id,
+                start=start,
+                end=end,
+                unbilled_only=True,
+            ).order_by("id")
+        )
+        if (
+            not invoices
+            and not lesson_rows
+            and not event_rows
+            and not salon_rows
+            and not merch_rows
+            and not ticket_rows
+        ):
             return {
                 "club_id": club_id,
                 "applied": False,
@@ -252,6 +310,8 @@ def _apply_club_month(club_id, year, month, start, end):
         amounts.extend(row.amount for row in lesson_rows)
         amounts.extend(row.amount for row in event_rows)
         amounts.extend(row.amount for row in salon_rows)
+        amounts.extend(row.amount for row in merch_rows)
+        amounts.extend(row.amount for row in ticket_rows)
         fee = total_platform_fee(amounts)
 
         club = (
@@ -262,11 +322,24 @@ def _apply_club_month(club_id, year, month, start, end):
             else event_rows[0].club
             if event_rows
             else salon_rows[0].club
+            if salon_rows
+            else merch_rows[0].club
+            if merch_rows
+            else ticket_rows[0].package.club
         )
         invoice_ids = [invoice.id for invoice in invoices]
         lesson_ids = [row.id for row in lesson_rows]
         event_ids = [row.id for row in event_rows]
         salon_ids = [row.id for row in salon_rows]
+        merch_ids = [row.id for row in merch_rows]
+        ticket_ids = [row.id for row in ticket_rows]
+        reservation_count = (
+            len(lesson_ids)
+            + len(event_ids)
+            + len(salon_ids)
+            + len(merch_ids)
+            + len(ticket_ids)
+        )
 
         if fee > 0 and not club.stripe_customer_id:
             logger.warning(
@@ -274,7 +347,7 @@ def _apply_club_month(club_id, year, month, start, end):
                 "Leaving %s invoices and %s reservations unmarked.",
                 club_id,
                 len(invoice_ids),
-                len(lesson_ids) + len(event_ids) + len(salon_ids),
+                reservation_count,
             )
             return {
                 "club_id": club_id,
@@ -297,7 +370,7 @@ def _apply_club_month(club_id, year, month, start, end):
                     year,
                     month,
                     len(invoice_ids),
-                    len(lesson_ids) + len(event_ids) + len(salon_ids),
+                    reservation_count,
                 )
             else:
                 stripe.InvoiceItem.create(
@@ -305,7 +378,7 @@ def _apply_club_month(club_id, year, month, start, end):
                     amount=fee,
                     currency="jpy",
                     description=(
-                        f"現金・振込・現地払い予約の手数料（{year}年{month}月）"
+                        f"現金・振込・現地払い（予約・チケット・物販）の手数料（{year}年{month}月）"
                     ),
                     metadata=_cash_platform_fee_metadata(
                         club_id,
@@ -320,6 +393,8 @@ def _apply_club_month(club_id, year, month, start, end):
                         lesson_ids,
                         event_ids,
                         salon_ids,
+                        ticket_ids,
+                        merch_ids,
                     ),
                 )
 
@@ -337,6 +412,14 @@ def _apply_club_month(club_id, year, month, start, end):
             )
         if salon_ids:
             ServiceReservation.objects.filter(id__in=salon_ids).update(
+                platform_fee_applied=True,
+            )
+        if merch_ids:
+            MerchOrder.objects.filter(id__in=merch_ids).update(
+                platform_fee_applied=True,
+            )
+        if ticket_ids:
+            TicketPurchase.objects.filter(id__in=ticket_ids).update(
                 platform_fee_applied=True,
             )
 
@@ -410,6 +493,8 @@ def _idempotency_key(
     lesson_ids=None,
     event_ids=None,
     salon_ids=None,
+    ticket_ids=None,
+    merch_ids=None,
 ):
     parts = [
         "i:" + ",".join(str(invoice_id) for invoice_id in invoice_ids),
@@ -417,6 +502,10 @@ def _idempotency_key(
         "e:" + ",".join(str(row_id) for row_id in (event_ids or [])),
         "s:" + ",".join(str(row_id) for row_id in (salon_ids or [])),
     ]
+    if ticket_ids:
+        parts.append("t:" + ",".join(str(row_id) for row_id in ticket_ids))
+    if merch_ids:
+        parts.append("m:" + ",".join(str(row_id) for row_id in merch_ids))
     digest = hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
     return f"cash_platform_fee_{club_id}_{year}{month:02d}_{digest}"
 
@@ -464,6 +553,13 @@ def _cash_reservation_amounts_for_month(club_ids, year, month):
                 end=end,
             ).values_list("amount", flat=True)
         )
+    amounts.extend(
+        _billable_ticket_purchases(
+            club_ids=club_ids,
+            start=start,
+            end=end,
+        ).values_list("amount", flat=True)
+    )
     return amounts
 
 
@@ -521,12 +617,32 @@ def _cash_reservation_rows_for_month(club_ids, year, month):
     )
     for order in merch_qs:
         rows.append(_cash_reservation_line_item(order, kind="merch"))
+    ticket_qs = (
+        _billable_ticket_purchases(
+            club_ids=club_ids,
+            start=start,
+            end=end,
+        )
+        .select_related("package__club", "member")
+        .order_by("paid_at", "id")
+    )
+    for purchase in ticket_qs:
+        rows.append(_cash_reservation_line_item(purchase, kind="ticket"))
     return rows
 
 
 def _cash_reservation_line_item(reservation, *, kind):
-    club = reservation.club
-    if kind == "lesson":
+    if kind == "ticket":
+        club = reservation.package.club
+        member = reservation.member
+        full_name = member.full_name if member else reservation.member_name
+    else:
+        club = reservation.club
+        full_name = reservation.full_name
+    if kind == "ticket":
+        title = reservation.package.name
+        label = "チケット"
+    elif kind == "lesson":
         title = getattr(reservation.lesson, "title", None) or "レッスン予約"
         label = "レッスン"
     elif kind == "salon":
@@ -551,7 +667,7 @@ def _cash_reservation_line_item(reservation, *, kind):
         "club_id": club.id,
         "club_subdomain": club.subdomain,
         "club_custom_domain": (club.custom_domain or "").strip(),
-        "billing_member_name": reservation.full_name or "",
+        "billing_member_name": full_name or "",
         "amount_due": int(reservation.amount or 0),
         "amount_paid": int(reservation.amount or 0),
         "currency": "jpy",
