@@ -1019,7 +1019,9 @@ class MemberReservationService:
                     "member_id": str(member.id),
                     "reservation_type": "member",
                 },
-                idempotency_key=_member_stripe_key(reservation),
+                # Checkout below uses the plain key, so a refused card
+                # can still open Checkout.
+                idempotency_key=f"{_member_stripe_key(reservation)}_card",
             )
 
             if payment_intent is not None:

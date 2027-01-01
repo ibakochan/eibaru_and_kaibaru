@@ -706,6 +706,8 @@ class EventReservationService:
                 club=club,
                 member=member,
                 event=locked_event,
+                # Checkout below uses the plain key, so a refused card
+                # can still open Checkout.
                 idempotency_key=(
                     f"event_member_{reservation.id}"
                     + (
@@ -713,6 +715,7 @@ class EventReservationService:
                         if getattr(reservation, "_renew_stripe_key", False)
                         else ""
                     )
+                    + "_card"
                 ),
             )
             if charged:
