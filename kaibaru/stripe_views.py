@@ -3391,6 +3391,7 @@ def create_ticket_purchase(
                 package=package,
                 member=member,
                 payment_method=request.POST.get("payment_method"),
+                user=request.user,
             )
         )
 

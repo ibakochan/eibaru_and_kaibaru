@@ -307,6 +307,7 @@ class TicketPurchaseService:
         package,
         member,
         payment_method=None,
+        user=None,
     ):
         # --------------------------------------------------
         # Basic validation
@@ -486,9 +487,12 @@ class TicketPurchaseService:
         # used by the other club payments.
         # --------------------------------------------------
 
+        # The buyer pays, so the card charged is the one the button named.
+        payer = user or member.owner
+
         try:
             stripe_customer = get_or_create_stripe_customer(
-                member.owner,
+                payer,
                 club,
             )
         except Exception:
@@ -496,14 +500,14 @@ class TicketPurchaseService:
             raise
 
         # --------------------------------------------------
-        # Pay with the owner's default card when they have one,
-        # the same as a member lesson booking. A declined card or
-        # one that needs extra authentication falls through to
-        # Checkout below.
+        # Pay with the buyer's default card when they have one,
+        # the same as a shop order. A declined card or one that
+        # needs extra authentication falls through to Checkout
+        # below.
         # --------------------------------------------------
 
         payment_intent = charge_default_card(
-            member.owner,
+            payer,
             club,
             amount=purchase.amount,
             currency=purchase.currency,
@@ -534,6 +538,14 @@ class TicketPurchaseService:
         # --------------------------------------------------
         # Stripe Checkout fallback
         # --------------------------------------------------
+
+        logger.warning(
+            "[TICKET PURCHASE] No saved card charge, opening Checkout. "
+            "purchase=%s payer=%s member_owner=%s",
+            purchase.id,
+            payer.id,
+            member.owner_id,
+        )
 
         try:
 

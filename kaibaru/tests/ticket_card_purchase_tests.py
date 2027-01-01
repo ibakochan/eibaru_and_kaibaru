@@ -76,7 +76,23 @@ class TicketCardPurchaseTests(TestCase):
             price=5000,
         )
 
-    def buy(self, default_payment_method):
+    def test_the_buyer_pays_when_someone_else_owns_the_member(self):
+        self.member.owner = CustomUser.objects.create_user(
+            username="cardparent",
+            email="cardparent@example.com",
+            password="pass123",
+        )
+        self.member.save()
+
+        result, charge, checkout = self.buy(
+            {"id": "pm_test", "card": {"brand": "visa", "last4": "4242"}},
+            user=self.member.user,
+        )
+
+        self.assertTrue(result["paid"])
+        checkout.assert_not_called()
+
+    def buy(self, default_payment_method, user=None):
         with patch(
             "kaibaru.service_ticket_purchase.get_or_create_stripe_customer",
             return_value=self.customer,
@@ -97,6 +113,7 @@ class TicketCardPurchaseTests(TestCase):
                 package=self.package,
                 member=self.member,
                 payment_method="stripe",
+                user=user,
             )
         return result, charge, checkout
 

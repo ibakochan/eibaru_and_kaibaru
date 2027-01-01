@@ -282,7 +282,8 @@ def charge_default_card(
             idempotency_key=idempotency_key,
         )
     except (stripe.error.CardError, stripe.error.InvalidRequestError):
-        logger.info(
+        # Warning level, so the reason reaches the server log.
+        logger.warning(
             "[SAVED CARD] Charge declined user=%s club=%s",
             user.id,
             club.id,
@@ -290,7 +291,15 @@ def charge_default_card(
         )
         return None
 
-    return intent if intent.status == "succeeded" else None
+    if intent.status != "succeeded":
+        logger.warning(
+            "[SAVED CARD] Charge not completed status=%s user=%s club=%s",
+            intent.status,
+            user.id,
+            club.id,
+        )
+        return None
+    return intent
 
 
 def saved_card_checkout_options(stripe_customer_id):
