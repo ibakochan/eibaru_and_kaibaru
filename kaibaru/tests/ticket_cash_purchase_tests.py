@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.db.models.signals import post_save
 from django.test import TestCase
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory
 
 from accounts.models import CustomUser
 from kaibaru.models import (
@@ -27,6 +27,7 @@ from kaibaru.service_paid_reservations import (
     paid_reservations_for_clubs,
     reservation_application_fee_yen,
 )
+from kaibaru.serializers import MemberSerializer
 from kaibaru.service_ticket_purchase import (
     TicketPurchaseService,
     mark_cash_purchase,
@@ -141,6 +142,56 @@ class TicketCashPurchaseTests(TestCase):
         self.assertEqual(purchase.status, "canceled")
         self.assertIsNone(purchase.paid_at)
         self.assertFalse(TicketGrant.objects.exists())
+
+    def test_member_sees_unpaid_cash_request_until_paid(self):
+        purchase = self.request_tickets()
+        TicketPurchase.objects.create(
+            member=self.member,
+            package=self.package,
+            quantity=5,
+            amount=3000,
+            payment_method="stripe",
+            status="pending",
+        )
+        self.client.force_authenticate(self.buyer)
+
+        response = self.client.get("/api/clubs/by-subdomain/cashticketclub/")
+        self.assertEqual(response.status_code, 200)
+        member = next(
+            row for row in response.data["members"] if row["id"] == self.member.id
+        )
+        pending = member["pending_ticket_purchases"]
+        self.assertEqual([row["id"] for row in pending], [purchase.id])
+        self.assertEqual(pending[0]["package_name"], "10回券")
+        self.assertEqual(pending[0]["quantity"], 10)
+        self.assertEqual(member["tickets"], [])
+
+        mark_cash_purchase(purchase_id=purchase.id, action="paid", user=self.owner)
+        response = self.client.get("/api/clubs/by-subdomain/cashticketclub/")
+        member = next(
+            row for row in response.data["members"] if row["id"] == self.member.id
+        )
+        self.assertEqual(member["pending_ticket_purchases"], [])
+        self.assertEqual(member["tickets"][0]["remaining_quantity"], 10)
+
+    def test_other_members_do_not_see_unpaid_cash_requests(self):
+        self.request_tickets()
+        other = CustomUser.objects.create_user(
+            username="cashticketother",
+            email="cashticket-other@example.com",
+            password="pass123",
+        )
+        Member.objects.create(
+            owner=other,
+            user=other,
+            club=self.club,
+            full_name="他の会員",
+        )
+        request = APIRequestFactory().get("/")
+        request.user = other
+
+        data = MemberSerializer(self.member, context={"request": request}).data
+        self.assertNotIn("pending_ticket_purchases", data)
 
     def test_only_plan_staff_can_list_and_mark(self):
         purchase = self.request_tickets()

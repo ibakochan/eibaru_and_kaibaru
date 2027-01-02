@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import TicketType, TicketPackage, Reservation, Event, EventAddon, EventPrice, EventReservation, MemberRecord, MembershipPlanGroup, MemberPricingAdjustment, Discount, DiscountCondition, Member, Club, ClubNews, Lesson, Participation, SlateImage, JoinRequest, JoinRequestLevel, InvoiceItem, Invoice, Subscription, SubscriptionItem, LevelSystem
+from .models import TicketPurchase, TicketType, TicketPackage, Reservation, Event, EventAddon, EventPrice, EventReservation, MemberRecord, MembershipPlanGroup, MemberPricingAdjustment, Discount, DiscountCondition, Member, Club, ClubNews, Lesson, Participation, SlateImage, JoinRequest, JoinRequestLevel, InvoiceItem, Invoice, Subscription, SubscriptionItem, LevelSystem
 from types import SimpleNamespace
 from django.core.exceptions import ValidationError as DjangoValidationError
 
@@ -1790,6 +1790,7 @@ class MemberSerializer(serializers.ModelSerializer):
     subscription_state = serializers.SerializerMethodField()
     subscription_items = serializers.SerializerMethodField()
     tickets = serializers.SerializerMethodField()
+    pending_ticket_purchases = serializers.SerializerMethodField()
     other_owned_club_subdomains = serializers.SerializerMethodField()
     manager_permissions = serializers.SerializerMethodField()
     service_courses = serializers.SerializerMethodField()
@@ -1824,6 +1825,7 @@ class MemberSerializer(serializers.ModelSerializer):
             "subscription_items",
             "counts_for_family_discount",
             "tickets",
+            "pending_ticket_purchases",
             "other_owned_club_subdomains",
             "accepted_join_terms",
             "service_courses",
@@ -2042,6 +2044,30 @@ class MemberSerializer(serializers.ModelSerializer):
     
         return result   
 
+    def get_pending_ticket_purchases(self, obj):
+        """Pay-in-person ticket requests the club has not marked paid yet."""
+        purchases = getattr(
+            obj,
+            "_prefetched_objects_cache",
+            {},
+        ).get(
+            "ticket_purchases",
+            obj.ticket_purchases.all(),
+        )
+        return [
+            {
+                "id": purchase.id,
+                "package_name": purchase.package.name,
+                "ticket_type_name": purchase.package.ticket_type.name,
+                "quantity": purchase.quantity,
+                "amount": purchase.amount,
+                "created_at": purchase.created_at,
+            }
+            for purchase in sorted(purchases, key=lambda p: (p.created_at, p.id))
+            if purchase.payment_method == "cash"
+            and purchase.status == "pending"
+        ]
+
     def get_subscription_items(self, obj):
         items = getattr(
             obj,
@@ -2156,6 +2182,7 @@ class MemberSerializer(serializers.ModelSerializer):
                 "total_participation",
                 "this_month_participation",
                 "manual_total_participation",
+                "pending_ticket_purchases",
             ]:
                 data.pop(field, None)
             self._hide_level_counts(data)
@@ -2186,6 +2213,7 @@ class MemberSerializer(serializers.ModelSerializer):
         if not can_see_financials:
             data.pop("subscription_state", None)
             data.pop("subscription_items", None)
+            data.pop("pending_ticket_purchases", None)
     
 
         if club is None:
@@ -2247,6 +2275,7 @@ class MemberSerializer(serializers.ModelSerializer):
             "furigana",
             "other_information",
             "tickets",
+            "pending_ticket_purchases",
             "has_paid_joining_fee",
             "has_been_charged_joining_fee",
             "counts_for_family_discount",

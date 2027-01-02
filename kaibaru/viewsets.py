@@ -5313,6 +5313,14 @@ class ClubViewSet(viewsets.ModelViewSet):
                         )
                     ),
                 ),
+                Prefetch(
+                    "ticket_purchases",
+                    queryset=(
+                        TicketPurchase.objects
+                        .filter(payment_method="cash", status="pending")
+                        .select_related("package__ticket_type")
+                    ),
+                ),
             ),
         )
 
