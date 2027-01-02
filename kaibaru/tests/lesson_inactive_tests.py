@@ -188,6 +188,46 @@ class InactiveLessonTests(TestCase):
         lesson.refresh_from_db()
         self.assertIsNone(lesson.section_id)
 
+    def test_a_past_makeup_does_not_block_the_slot(self):
+        yesterday = timezone.localdate() - timedelta(days=1)
+        self.lesson(
+            occurs_on=yesterday,
+            weekday=yesterday.weekday(),
+        )
+        response = self.client.post(
+            "/api/lessons/",
+            {
+                "club_subdomain": "inactiveclub",
+                "section_id": "6",
+                "title": "New",
+                "weekday": str(yesterday.weekday()),
+                "start_time": "09:00",
+                "end_time": "10:00",
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+    def test_a_future_makeup_still_blocks_the_slot(self):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        self.lesson(
+            occurs_on=tomorrow,
+            weekday=tomorrow.weekday(),
+        )
+        response = self.client.post(
+            "/api/lessons/",
+            {
+                "club_subdomain": "inactiveclub",
+                "section_id": "6",
+                "title": "New",
+                "weekday": str(tomorrow.weekday()),
+                "start_time": "09:00",
+                "end_time": "10:00",
+            },
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+
     def test_back_to_back_lessons_do_not_overlap(self):
         lesson = self.lesson()
         self.client.delete(f"/api/lessons/{lesson.id}/")

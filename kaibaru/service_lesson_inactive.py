@@ -9,6 +9,7 @@ lessons in one schedule may never overlap on the same weekday.
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .layout_templates import section_ids_of_type
@@ -31,13 +32,19 @@ def club_schedule_section_ids(club) -> set[int]:
 
 
 def overlapping_lessons(club, section_id, weekday, start_time, end_time, exclude_id=None):
-    """Lessons in this schedule that share part of this weekday time range."""
+    """Lessons in this schedule that share part of this weekday time range.
+
+    A one-day makeup whose date has already passed does not take the slot.
+    """
+    today = timezone.localdate()
     rows = Lesson.objects.filter(
         club=club,
         section_id=section_id,
         weekday=weekday,
         start_time__lt=end_time,
         end_time__gt=start_time,
+    ).filter(
+        Q(occurs_on__isnull=True) | Q(occurs_on__gte=today)
     )
     if exclude_id is not None:
         rows = rows.exclude(id=exclude_id)
