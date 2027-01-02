@@ -806,6 +806,49 @@ def instructor_week_entries(club, instructor, week_start: date):
     }
 
 
+def drop_live_instructor_assignments(member, *, today=None):
+    """Remove this person from current teaching assignments.
+
+    Club defaults, weekly and inactive lessons, makeups dated today or
+    later, and cover dates dated today or later. Past makeups and past
+    cover dates stay as history.
+    """
+    club = getattr(member, "club", None)
+    if club is None or not member.id:
+        return
+    today = today or timezone.localdate()
+    club.default_lesson_instructors.remove(member)
+
+    lesson_ids = set(
+        LessonInstructor.objects.filter(
+            instructor=member,
+            lesson__club=club,
+        ).values_list("lesson_id", flat=True)
+    )
+    lesson_ids.update(
+        Lesson.objects.filter(club=club, instructor=member).values_list("id", flat=True)
+    )
+    lessons = Lesson.objects.filter(id__in=lesson_ids).filter(
+        Q(occurs_on__isnull=True) | Q(occurs_on__gte=today)
+    )
+    for lesson in lessons:
+        LessonInstructor.objects.filter(lesson=lesson, instructor=member).delete()
+        remaining = list(
+            LessonInstructor.objects.filter(lesson=lesson)
+            .order_by("position", "id")
+            .values_list("instructor_id", flat=True)
+        )
+        if lesson.instructor_id == member.id:
+            lesson.instructor_id = remaining[0] if remaining else None
+            lesson.save(update_fields=["instructor"])
+
+    LessonDateStaffMember.objects.filter(
+        instructor=member,
+        staff__lesson__club=club,
+        staff__date__gte=today,
+    ).delete()
+
+
 def sync_legacy_instructor_links(club=None):
     """Copy Lesson.instructor into LessonInstructor where missing."""
     qs = Lesson.objects.filter(instructor__isnull=False)

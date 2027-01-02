@@ -1986,9 +1986,14 @@ class MemberSerializer(serializers.ModelSerializer):
             validated_data.pop("birth_date", None)
             validated_data.pop("gender", None)
         self._apply_role_flags(instance)
-        updated = super().update(instance, validated_data)
-        self._sync_manager_role(updated)
-        self._sync_levels(updated)
+        with transaction.atomic():
+            updated = super().update(instance, validated_data)
+            if not updated.is_instructor:
+                from .service_instructor_sessions import drop_live_instructor_assignments
+
+                drop_live_instructor_assignments(updated)
+            self._sync_manager_role(updated)
+            self._sync_levels(updated)
         return updated
 
     def get_tickets(self, obj):
